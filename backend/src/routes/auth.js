@@ -11,8 +11,21 @@ const { enviarEmail, emailConfirmacao } = require('../utils/mailer');
 
 const router = express.Router();
 
-const TTL_HORAS = Number(process.env.UNVERIFIED_ACCOUNT_TTL_HOURS || 24);
+function resolverTtlHoras() {
+  const bruto = process.env.UNVERIFIED_ACCOUNT_TTL_HOURS;
+  if (bruto === undefined || String(bruto).trim() === '') return 24;
+  const parsed = Number(bruto);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 24;
+}
+
+const TTL_HORAS = resolverTtlHoras();
 const REENVIO_INTERVALO_MS = 60 * 1000;
+
+const COOKIE_OPCOES = {
+  httpOnly: true,
+  sameSite: 'lax',
+  secure: process.env.NODE_ENV === 'production',
+};
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, 'Nome muito curto').max(50, 'Nome muito longo'),
@@ -41,9 +54,7 @@ const contaExpirada = (user) => Date.now() - user.createdAt.getTime() > TTL_HORA
 function setAuthCookie(res, userId) {
   const token = jwt.sign({ sub: userId }, process.env.JWT_SECRET, { expiresIn: '7d' });
   res.cookie('token', token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    ...COOKIE_OPCOES,
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 }
@@ -192,13 +203,16 @@ router.post('/login', async (req, res) => {
 router.post('/logout', (req, res) => {
   // Derruba as conexões em tempo real abertas da pessoa (se o cookie ainda for válido)
   try {
-    const payload = jwt.verify(req.cookies.token, process.env.JWT_SECRET);
-    req.app.get('io')?.in(canalUsuario(payload.sub)).disconnectSockets(true);
+    const token = req.cookies?.token;
+    if (token) {
+      const payload = jwt.verify(token, process.env.JWT_SECRET);
+      req.app.get('io')?.in(canalUsuario(payload.sub)).disconnectSockets(true);
+    }
   } catch {
     // sem sessão válida: não há nada para desconectar
   }
 
-  res.clearCookie('token');
+  res.clearCookie('token', COOKIE_OPCOES);
   res.status(204).end();
 });
 

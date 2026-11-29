@@ -8,6 +8,12 @@ export default function NewCharacterPanel({ roomId, room, type, onSwitchType, on
 
   const players = room.members.filter((m) => m.role === 'PLAYER');
 
+  function alternarTipo(novoTipo) {
+    setPlayerId('');
+    setRevealed(false);
+    onSwitchType(novoTipo);
+  }
+
   async function create({ name, imageUrl, data }) {
     const body = { type, name, imageUrl, data };
     if (type === 'PLAYER' && playerId) body.playerId = playerId;
@@ -21,7 +27,11 @@ export default function NewCharacterPanel({ roomId, room, type, onSwitchType, on
     <>
       <p className="muted">
         {type === 'PLAYER' ? 'Ficha de personagem, para um jogador da sala.' : 'Ficha de criatura, no formato de monstro.'}{' '}
-        <button type="button" className="link" onClick={() => onSwitchType(type === 'PLAYER' ? 'NPC' : 'PLAYER')}>
+        <button
+          type="button"
+          className="link"
+          onClick={() => alternarTipo(type === 'PLAYER' ? 'NPC' : 'PLAYER')}
+        >
           {type === 'PLAYER' ? 'Criar um NPC' : 'Criar uma ficha de jogador'}
         </button>
       </p>

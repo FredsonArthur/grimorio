@@ -1,15 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 
-export default function SheetsPanel({ roomId, isMaster, refreshKey, onOpen, onNew }) {
+export default function SheetsPanel({ roomId, socket, isMaster, refreshKey, onOpen, onNew }) {
   const [characters, setCharacters] = useState(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
+  const carregarFichas = useCallback(() => {
     api(`/rooms/${roomId}/characters`)
-      .then((data) => setCharacters(data.characters))
+      .then((data) => {
+        setCharacters(data.characters);
+        setError('');
+      })
       .catch((err) => setError(err.message));
-  }, [roomId, refreshKey]);
+  }, [roomId]);
+
+  useEffect(() => {
+    carregarFichas();
+  }, [carregarFichas, refreshKey]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const onChanged = (payload) => {
+      if (payload?.roomId === roomId) {
+        carregarFichas();
+      }
+    };
+
+    socket.on('characters:changed', onChanged);
+    return () => socket.off('characters:changed', onChanged);
+  }, [socket, roomId, carregarFichas]);
 
   const players = (characters ?? []).filter((c) => c.type === 'PLAYER');
   const npcs = (characters ?? []).filter((c) => c.type === 'NPC');

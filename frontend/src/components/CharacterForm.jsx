@@ -1,27 +1,50 @@
 import { useState } from 'react';
 import { ABILITIES, SKILLS, SIZES, DEFAULT_DATA, modifier, signed } from '../dnd';
 
+function toInt(valor, fallback = 0) {
+  if (typeof valor === 'number') return Number.isFinite(valor) ? Math.trunc(valor) : fallback;
+  if (valor === undefined || valor === null) return fallback;
+  const limpo = String(valor).trim();
+  if (limpo === '') return fallback;
+  const num = Number(limpo);
+  return Number.isFinite(num) ? Math.trunc(num) : fallback;
+}
+
 // Converte os campos numéricos (que o formulário guarda como texto) e limpa ataques sem nome
 function prepararDados(type, d) {
-  const abilities = Object.fromEntries(ABILITIES.map(({ key }) => [key, Number(d.abilities[key])]));
+  const abilities = Object.fromEntries(
+    ABILITIES.map(({ key }) => [key, toInt(d.abilities?.[key], 10)])
+  );
 
   if (type === 'PLAYER') {
     return {
       ...d,
-      level: Number(d.level),
-      xp: Number(d.xp),
+      level: toInt(d.level, 1),
+      xp: toInt(d.xp, 0),
       abilities,
-      hp: { max: Number(d.hp.max), current: Number(d.hp.current), temp: Number(d.hp.temp) },
-      ac: Number(d.ac),
-      attacks: d.attacks.filter((a) => a.name.trim() !== ''),
+      hp: {
+        max: toInt(d.hp?.max, 0),
+        current: toInt(d.hp?.current, 0),
+        temp: toInt(d.hp?.temp, 0),
+      },
+      ac: toInt(d.ac, 10),
+      attacks: (d.attacks ?? [])
+        .filter((a) => a.name.trim() !== '')
+        .map((a) => ({
+          ...a,
+          name: a.name.trim(),
+        })),
     };
   }
 
   return {
     ...d,
     abilities,
-    hp: { max: Number(d.hp.max), current: Number(d.hp.current) },
-    ac: Number(d.ac),
+    hp: {
+      max: toInt(d.hp?.max, 0),
+      current: toInt(d.hp?.current, 0),
+    },
+    ac: toInt(d.ac, 10),
   };
 }
 
@@ -147,7 +170,7 @@ export default function CharacterForm({ type, initial, submitLabel, onSubmit, on
                 onChange={setNested('abilities', key)}
                 required
               />
-              <span className="hint">Modificador: {signed(modifier(data.abilities[key] || 10))}</span>
+              <span className="hint">Modificador: {signed(modifier(toInt(data.abilities[key], 10)))}</span>
             </label>
           ))}
         </div>

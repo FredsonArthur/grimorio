@@ -244,8 +244,9 @@ router.delete('/:id', async (req, res) => {
 
   await prisma.room.delete({ where: { id: req.params.id } });
 
-  // Esvazia o canal do chat da sala apagada
-  req.app.get('io')?.in(canalSala(req.params.id)).socketsLeave(canalSala(req.params.id));
+  const io = req.app.get('io');
+  io?.to(canalSala(req.params.id)).emit('room:deleted', { roomId: req.params.id });
+  io?.in(canalSala(req.params.id)).socketsLeave(canalSala(req.params.id));
 
   res.status(204).end();
 });
@@ -279,8 +280,9 @@ router.post('/:id/leave', async (req, res) => {
     prisma.roomMember.delete({ where: { id: membership.id } }),
   ]);
 
-  // Tira todas as conexões do jogador do canal do chat da sala
-  req.app.get('io')?.in(canalUsuario(req.userId)).socketsLeave(canalSala(req.params.id));
+  const io = req.app.get('io');
+  io?.to(canalUsuario(req.userId)).emit('room:left', { roomId: req.params.id });
+  io?.in(canalUsuario(req.userId)).socketsLeave(canalSala(req.params.id));
 
   res.status(204).end();
 });

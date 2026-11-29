@@ -3,6 +3,7 @@ const { z } = require('zod');
 const prisma = require('../prisma');
 const requireAuth = require('../middleware/auth');
 const validar = require('../utils/validar');
+const { canalSala } = require('../utils/canais');
 
 // Montado em /rooms/:roomId/characters
 const router = express.Router({ mergeParams: true });
@@ -216,6 +217,14 @@ async function carregarFicha(req, res) {
   return character;
 }
 
+function notificarAlteracao(req, characterId, action) {
+  req.app.get('io')?.to(canalSala(req.params.roomId)).emit('characters:changed', {
+    roomId: req.params.roomId,
+    characterId,
+    action,
+  });
+}
+
 // Listar fichas
 router.get('/', async (req, res) => {
   const membership = await exigirMembro(req, res);
@@ -269,6 +278,8 @@ router.post('/', async (req, res) => {
     },
     include: incluirJogador,
   });
+
+  notificarAlteracao(req, character.id, 'created');
 
   res.status(201).json({ character: serializar(character, true) });
 });
@@ -338,6 +349,8 @@ router.patch('/:characterId', async (req, res) => {
     include: incluirJogador,
   });
 
+  notificarAlteracao(req, updated.id, 'updated');
+
   res.json({ character: serializar(updated, mestre) });
 });
 
@@ -350,6 +363,9 @@ router.delete('/:characterId', async (req, res) => {
   if (!character) return;
 
   await prisma.character.delete({ where: { id: character.id } });
+
+  notificarAlteracao(req, character.id, 'deleted');
+
   res.status(204).end();
 });
 

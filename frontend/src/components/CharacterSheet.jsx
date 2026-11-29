@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../AuthContext';
 import { api } from '../api';
 import CharacterForm from './CharacterForm';
@@ -153,18 +153,50 @@ function NpcView({ data }) {
   );
 }
 
-export default function CharacterSheet({ roomId, room, characterId, onChanged, onClose }) {
+export default function CharacterSheet({ roomId, room, socket, characterId, onChanged, onClose }) {
   const { user } = useAuth();
   const [character, setCharacter] = useState(null);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
   const [editing, setEditing] = useState(false);
 
-  useEffect(() => {
+  const recarregarFicha = useCallback(() => {
     api(`/rooms/${roomId}/characters/${characterId}`)
-      .then((data) => setCharacter(data.character))
-      .catch((err) => setError(err.message));
-  }, [roomId, characterId]);
+      .then((data) => {
+        setCharacter(data.character);
+        setError('');
+      })
+      .catch((err) => {
+        if (err.status === 404) {
+          onClose();
+        } else {
+          setError(err.message);
+        }
+      });
+  }, [roomId, characterId, onClose]);
+
+  useEffect(() => {
+    recarregarFicha();
+  }, [recarregarFicha]);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const onChanged = (payload) => {
+      if (payload?.roomId === roomId && payload?.characterId === characterId) {
+        if (payload.action === 'deleted') {
+          onClose();
+          return;
+        }
+        if (!editing) {
+          recarregarFicha();
+        }
+      }
+    };
+
+    socket.on('characters:changed', onChanged);
+    return () => socket.off('characters:changed', onChanged);
+  }, [socket, roomId, characterId, editing, onClose, recarregarFicha]);
 
   if (error) return <p className="error">{error}</p>;
   if (!character) return <p className="muted">Carregando...</p>;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { api } from '../api';
 import { conectarSocket } from '../socket';
@@ -13,6 +13,7 @@ import NewCharacterPanel from '../components/NewCharacterPanel';
 
 export default function Mesa() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [room, setRoom] = useState(null);
   const [error, setError] = useState('');
@@ -22,6 +23,8 @@ export default function Mesa() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
+    setRoom(null);
+    setError('');
     api(`/rooms/${id}`)
       .then((data) => setRoom(data.room))
       .catch((err) => setError(err.message));
@@ -33,6 +36,23 @@ export default function Mesa() {
     setSocket(s);
     return () => s.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const onRoomClosed = (payload) => {
+      if (payload?.roomId === id) {
+        navigate('/', { replace: true });
+      }
+    };
+
+    socket.on('room:deleted', onRoomClosed);
+    socket.on('room:left', onRoomClosed);
+    return () => {
+      socket.off('room:deleted', onRoomClosed);
+      socket.off('room:left', onRoomClosed);
+    };
+  }, [socket, id, navigate]);
 
   if (error) {
     return (
@@ -98,6 +118,7 @@ export default function Mesa() {
           <div className="tab-panel" hidden={tab !== 'fichas'}>
             <SheetsPanel
               roomId={id}
+              socket={socket}
               isMaster={isMaster}
               refreshKey={refreshKey}
               onOpen={(characterId) => setDrawer({ kind: 'sheet', id: characterId })}
@@ -126,6 +147,7 @@ export default function Mesa() {
               key={drawer.id}
               roomId={id}
               room={room}
+              socket={socket}
               characterId={drawer.id}
               onChanged={refresh}
               onClose={() => setDrawer(null)}

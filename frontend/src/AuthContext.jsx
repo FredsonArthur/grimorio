@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api } from './api';
 
 const AuthContext = createContext(null);
@@ -8,26 +8,54 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let ativo = true;
+
     api('/auth/me')
-      .then((data) => setUser(data.user))
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
+      .then((data) => {
+        if (ativo) setUser(data.user);
+      })
+      .catch(() => {
+        if (ativo) setUser(null);
+      })
+      .finally(() => {
+        if (ativo) setLoading(false);
+      });
+
+    return () => {
+      ativo = false;
+    };
   }, []);
 
-  async function login(email, password) {
+  useEffect(() => {
+    const onUnauthorized = () => {
+      setUser(null);
+      setLoading(false);
+      if (!['/login', '/cadastro', '/verificar-email'].includes(window.location.pathname)) {
+        window.location.replace('/login');
+      }
+    };
+
+    window.addEventListener('auth:unauthorized', onUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', onUnauthorized);
+  }, []);
+
+  const login = useCallback(async (email, password) => {
     const data = await api('/auth/login', { method: 'POST', body: { email, password } });
     setUser(data.user);
-  }
+  }, []);
 
   // O cadastro não loga: a pessoa precisa confirmar o e-mail antes de entrar
-  async function register(name, email, password) {
+  const register = useCallback(async (name, email, password) => {
     return api('/auth/register', { method: 'POST', body: { name, email, password } });
-  }
+  }, []);
 
-  async function logout() {
-    await api('/auth/logout', { method: 'POST' });
-    setUser(null);
-  }
+  const logout = useCallback(async () => {
+    try {
+      await api('/auth/logout', { method: 'POST' });
+    } finally {
+      setUser(null);
+    }
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, register, logout }}>
