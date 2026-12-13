@@ -45,7 +45,7 @@ function analisarCriticoD20(rollData) {
   };
 }
 
-export default function ChatPanel({ roomId, socket, currentUserId, active, externalMessage }) {
+export default function ChatPanel({ roomId, socket, currentUserId, active, externalMessage, onNewRoll }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
   const [connected, setConnected] = useState(false);
@@ -55,6 +55,8 @@ export default function ChatPanel({ roomId, socket, currentUserId, active, exter
   const listRef = useRef(null);
   const lastIdRef = useRef(null);
   const loadedRoomRef = useRef(null);
+  const seenIdsRef = useRef(new Set());
+  const initialLoadDoneRef = useRef(false);
 
   useEffect(() => {
     lastIdRef.current = messages.length > 0 ? messages[messages.length - 1].id : null;
@@ -78,17 +80,47 @@ export default function ChatPanel({ roomId, socket, currentUserId, active, exter
   useEffect(() => {
     let cancelado = false;
     loadedRoomRef.current = null;
+    initialLoadDoneRef.current = false;
+    seenIdsRef.current = new Set();
     setMessages([]);
     setError('');
 
-    buscarHistorico().catch((err) => {
-      if (!cancelado) setError(err.message);
-    });
+    buscarHistorico()
+      .then(() => {
+        if (!cancelado) initialLoadDoneRef.current = true;
+      })
+      .catch((err) => {
+        if (!cancelado) setError(err.message);
+      });
 
     return () => {
       cancelado = true;
     };
   }, [roomId, buscarHistorico]);
+
+  useEffect(() => {
+    if (!messages.length) return;
+
+    if (!initialLoadDoneRef.current) {
+      for (const m of messages) {
+        if (m?.id) seenIdsRef.current.add(m.id);
+      }
+      return;
+    }
+
+    let ultimaRolagemNova = null;
+    for (const m of messages) {
+      if (!m?.id || seenIdsRef.current.has(m.id)) continue;
+      seenIdsRef.current.add(m.id);
+      if (m.type === 'ROLL') {
+        ultimaRolagemNova = m;
+      }
+    }
+
+    if (ultimaRolagemNova) {
+      onNewRoll?.(ultimaRolagemNova);
+    }
+  }, [messages, onNewRoll]);
 
   useEffect(() => {
     if (!socket) return;

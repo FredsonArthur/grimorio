@@ -4,6 +4,7 @@ import { useAuth } from '../AuthContext';
 import { api } from '../api';
 import { conectarSocket } from '../socket';
 import MapBoard from '../components/MapBoard';
+import DiceRollOverlay from '../components/DiceRollOverlay';
 import ToolsSidebar from '../components/ToolsSidebar';
 import ChatPanel from '../components/ChatPanel';
 import SheetsPanel from '../components/SheetsPanel';
@@ -22,11 +23,13 @@ export default function Mesa() {
   const [drawer, setDrawer] = useState(null); // { kind: 'sheet', id } | { kind: 'new', type }
   const [refreshKey, setRefreshKey] = useState(0);
   const [externalMessage, setExternalMessage] = useState(null);
+  const [latestRoll, setLatestRoll] = useState(null);
 
   useEffect(() => {
     setRoom(null);
     setError('');
     setExternalMessage(null);
+    setLatestRoll(null);
     api(`/rooms/${id}`)
       .then((data) => setRoom(data.room))
       .catch((err) => setError(err.message));
@@ -98,6 +101,7 @@ export default function Mesa() {
 
         <main className="mesa-center">
           <MapBoard />
+          <DiceRollOverlay latestRoll={latestRoll} />
         </main>
 
         <aside className="mesa-right">
@@ -127,6 +131,7 @@ export default function Mesa() {
               currentUserId={user.id}
               active={tab === 'chat'}
               externalMessage={externalMessage}
+              onNewRoll={setLatestRoll}
             />
           </div>
 
