@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
 import { api } from '../api';
@@ -24,12 +24,14 @@ export default function Mesa() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [externalMessage, setExternalMessage] = useState(null);
   const [latestRoll, setLatestRoll] = useState(null);
+  const [releasedRoll, setReleasedRoll] = useState(null);
 
   useEffect(() => {
     setRoom(null);
     setError('');
     setExternalMessage(null);
     setLatestRoll(null);
+    setReleasedRoll(null);
     api(`/rooms/${id}`)
       .then((data) => setRoom(data.room))
       .catch((err) => setError(err.message));
@@ -58,6 +60,10 @@ export default function Mesa() {
       socket.off('room:left', onRoomClosed);
     };
   }, [socket, id, navigate]);
+
+  const handleRollComplete = useCallback((completedRoll) => {
+    setReleasedRoll(completedRoll);
+  }, []);
 
   if (error) {
     return (
@@ -101,7 +107,7 @@ export default function Mesa() {
 
         <main className="mesa-center">
           <MapBoard />
-          <DiceRollOverlay latestRoll={latestRoll} />
+          <DiceRollOverlay latestRoll={latestRoll} onRollComplete={handleRollComplete} />
         </main>
 
         <aside className="mesa-right">
@@ -131,6 +137,7 @@ export default function Mesa() {
               currentUserId={user.id}
               active={tab === 'chat'}
               externalMessage={externalMessage}
+              releasedRoll={releasedRoll}
               onNewRoll={setLatestRoll}
             />
           </div>

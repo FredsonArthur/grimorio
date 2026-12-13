@@ -7,25 +7,32 @@ function obterDestaqueD20(rollData) {
   return '';
 }
 
-export default function DiceRollOverlay({ latestRoll }) {
+export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
   const [activeRoll, setActiveRoll] = useState(null);
   const [phase, setPhase] = useState('idle'); // 'idle' | 'rolling' | 'settled' | 'leaving'
   const [scrambleValue, setScrambleValue] = useState(null);
   const lastShownIdRef = useRef(null);
+  const onCompleteRef = useRef(onRollComplete);
+
+  useEffect(() => {
+    onCompleteRef.current = onRollComplete;
+  }, [onRollComplete]);
 
   useEffect(() => {
     if (!latestRoll?.id || latestRoll.type !== 'ROLL' || !latestRoll.rollData) return;
     if (lastShownIdRef.current === latestRoll.id) return;
 
     lastShownIdRef.current = latestRoll.id;
-    setActiveRoll(latestRoll);
+    const rollToShow = latestRoll;
+
+    setActiveRoll(rollToShow);
     setPhase('rolling');
 
-    const faces = Number(latestRoll.rollData.dice) || 20;
-    const count = Math.max(1, Number(latestRoll.rollData.count) || 1);
-    const mod = Number(latestRoll.rollData.modifier) || 0;
+    const faces = Number(rollToShow.rollData.dice) || 20;
+    const count = Math.max(1, Number(rollToShow.rollData.count) || 1);
+    const mod = Number(rollToShow.rollData.modifier) || 0;
 
-    // Embaralha valores rápidos enquanto o dado gira
+    // Embaralha valores rápidos enquanto o dado gira em pseudo-3D
     const intervalId = setInterval(() => {
       let soma = 0;
       for (let i = 0; i < count; i += 1) {
@@ -34,10 +41,10 @@ export default function DiceRollOverlay({ latestRoll }) {
       setScrambleValue(soma + mod);
     }, 55);
 
-    // Trava no resultado real
+    // Trava no resultado real após o giro principal
     const settleTimer = setTimeout(() => {
       clearInterval(intervalId);
-      setScrambleValue(latestRoll.rollData.total);
+      setScrambleValue(rollToShow.rollData.total);
       setPhase('settled');
     }, 680);
 
@@ -46,10 +53,11 @@ export default function DiceRollOverlay({ latestRoll }) {
       setPhase('leaving');
     }, 1850);
 
-    // Limpa da tela
+    // Encerra a animação e libera a mensagem no chat
     const clearTimer = setTimeout(() => {
       setActiveRoll(null);
       setPhase('idle');
+      onCompleteRef.current?.(rollToShow);
     }, 2200);
 
     return () => {
@@ -71,8 +79,14 @@ export default function DiceRollOverlay({ latestRoll }) {
       <div className={`dice-stage ${critClass}`}>
         <span className="dice-stage-user">{userName} rolou</span>
 
-        <div className={`dice-die die-d${rollData.dice} ${phase === 'rolling' ? 'spinning' : 'landed'}`}>
-          <span className="dice-die-value">{valorExibido}</span>
+        <div className="dice-3d-rig">
+          <div
+            className={`dice-die die-d${rollData.dice} ${phase === 'rolling' ? 'spinning' : 'landed'}`}
+          >
+            <span className="dice-die-gloss" />
+            <span className="dice-die-value">{valorExibido}</span>
+          </div>
+          <span className={`dice-floor-shadow ${phase === 'rolling' ? 'is-elevated' : 'is-grounded'}`} />
         </div>
 
         <div className="dice-stage-meta">

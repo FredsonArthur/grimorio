@@ -45,8 +45,17 @@ function analisarCriticoD20(rollData) {
   };
 }
 
-export default function ChatPanel({ roomId, socket, currentUserId, active, externalMessage, onNewRoll }) {
+export default function ChatPanel({
+  roomId,
+  socket,
+  currentUserId,
+  active,
+  externalMessage,
+  releasedRoll,
+  onNewRoll,
+}) {
   const [messages, setMessages] = useState([]);
+  const [heldRolls, setHeldRolls] = useState([]);
   const [text, setText] = useState('');
   const [connected, setConnected] = useState(false);
   const [sending, setSending] = useState(false);
@@ -56,25 +65,85 @@ export default function ChatPanel({ roomId, socket, currentUserId, active, exter
   const lastIdRef = useRef(null);
   const loadedRoomRef = useRef(null);
   const seenIdsRef = useRef(new Set());
+  const queuedForAnimIdsRef = useRef(new Set());
   const initialLoadDoneRef = useRef(false);
 
   useEffect(() => {
     lastIdRef.current = messages.length > 0 ? messages[messages.length - 1].id : null;
   }, [messages]);
 
+  const processarChegada = useCallback(
+    (incomingList) => {
+      if (!incomingList?.length) return;
+
+      if (!initialLoadDoneRef.current) {
+        for (const m of incomingList) {
+          if (m?.id) seenIdsRef.current.add(m.id);
+        }
+        setMessages((list) => mesclarMensagens(list, incomingList));
+        return;
+      }
+
+      const normais = [];
+      const novasRolagens = [];
+
+      for (const m of incomingList) {
+        if (!m?.id) continue;
+        if (seenIdsRef.current.has(m.id)) continue;
+
+        if (m.type === 'ROLL') {
+          if (!queuedForAnimIdsRef.current.has(m.id)) {
+            queuedForAnimIdsRef.current.add(m.id);
+            novasRolagens.push(m);
+          }
+        } else {
+          seenIdsRef.current.add(m.id);
+          normais.push(m);
+        }
+      }
+
+      if (normais.length > 0) {
+        setMessages((list) => mesclarMensagens(list, normais));
+      }
+
+      if (novasRolagens.length > 0) {
+        setHeldRolls((atuais) => mesclarMensagens(atuais, novasRolagens));
+        for (const r of novasRolagens) {
+          onNewRoll?.(r);
+        }
+      }
+    },
+    [onNewRoll]
+  );
+
+  // Libera no chat a rolagem cuja animação acabou de encerrar
+  useEffect(() => {
+    if (!releasedRoll?.id || releasedRoll.roomId !== roomId) return;
+
+    seenIdsRef.current.add(releasedRoll.id);
+    queuedForAnimIdsRef.current.delete(releasedRoll.id);
+
+    setHeldRolls((atuais) => {
+      const encontrada = atuais.find((item) => item.id === releasedRoll.id);
+      const msgParaExibir = encontrada ? { ...encontrada, ...releasedRoll } : releasedRoll;
+      setMessages((list) => mesclarMensagens(list, [msgParaExibir]));
+      return atuais.filter((item) => item.id !== releasedRoll.id);
+    });
+  }, [releasedRoll, roomId]);
+
   useEffect(() => {
     if (!externalMessage || externalMessage.roomId !== roomId) return;
-    setMessages((list) => mesclarMensagens(list, [externalMessage]));
-  }, [externalMessage, roomId]);
+    processarChegada([externalMessage]);
+  }, [externalMessage, roomId, processarChegada]);
 
   const buscarHistorico = useCallback(
     async ({ afterId = null } = {}) => {
       const query = afterId ? `?after=${encodeURIComponent(afterId)}` : '';
       const data = await api(`/rooms/${roomId}/messages${query}`);
-      setMessages((current) => mesclarMensagens(current, data.messages));
+      processarChegada(data.messages);
       loadedRoomRef.current = roomId;
     },
-    [roomId]
+    [roomId, processarChegada]
   );
 
   useEffect(() => {
@@ -82,7 +151,9 @@ export default function ChatPanel({ roomId, socket, currentUserId, active, exter
     loadedRoomRef.current = null;
     initialLoadDoneRef.current = false;
     seenIdsRef.current = new Set();
+    queuedForAnimIdsRef.current = new Set();
     setMessages([]);
+    setHeldRolls([]);
     setError('');
 
     buscarHistorico()
@@ -97,30 +168,6 @@ export default function ChatPanel({ roomId, socket, currentUserId, active, exter
       cancelado = true;
     };
   }, [roomId, buscarHistorico]);
-
-  useEffect(() => {
-    if (!messages.length) return;
-
-    if (!initialLoadDoneRef.current) {
-      for (const m of messages) {
-        if (m?.id) seenIdsRef.current.add(m.id);
-      }
-      return;
-    }
-
-    let ultimaRolagemNova = null;
-    for (const m of messages) {
-      if (!m?.id || seenIdsRef.current.has(m.id)) continue;
-      seenIdsRef.current.add(m.id);
-      if (m.type === 'ROLL') {
-        ultimaRolagemNova = m;
-      }
-    }
-
-    if (ultimaRolagemNova) {
-      onNewRoll?.(ultimaRolagemNova);
-    }
-  }, [messages, onNewRoll]);
 
   useEffect(() => {
     if (!socket) return;
@@ -147,7 +194,7 @@ export default function ChatPanel({ roomId, socket, currentUserId, active, exter
     const onMessage = (payload) => {
       const msg = payload?.message ?? payload;
       if (!msg || msg.roomId !== roomId) return;
-      setMessages((list) => mesclarMensagens(list, [msg]));
+      processarChegada([msg]);
     };
 
     const onDisconnect = () => setConnected(false);
@@ -171,7 +218,7 @@ export default function ChatPanel({ roomId, socket, currentUserId, active, exter
       socket.off('disconnect', onDisconnect);
       socket.off('connect_error', onConnectError);
     };
-  }, [socket, roomId, buscarHistorico]);
+  }, [socket, roomId, buscarHistorico, processarChegada]);
 
   useEffect(() => {
     const list = listRef.current;
@@ -189,7 +236,7 @@ export default function ChatPanel({ roomId, socket, currentUserId, active, exter
         body: payload,
       });
       if (data?.message) {
-        setMessages((list) => mesclarMensagens(list, [data.message]));
+        processarChegada([data.message]);
       }
       setText('');
     } catch (err) {
@@ -287,7 +334,9 @@ export default function ChatPanel({ roomId, socket, currentUserId, active, exter
       {error && <p className="error chat-error">{error}</p>}
 
       <div className="chat-list" ref={listRef}>
-        {messages.length === 0 && <p className="muted">Nenhuma mensagem ainda. Diga olá ou role um dado!</p>}
+        {messages.length === 0 && heldRolls.length === 0 && (
+          <p className="muted">Nenhuma mensagem ainda. Diga olá ou role um dado!</p>
+        )}
         {messages.map((m) => {
           const { temNat20, temNat1 } = m.type === 'ROLL' ? analisarCriticoD20(m.rollData) : {};
           const critClass = temNat20 ? 'is-nat20' : temNat1 ? 'is-nat1' : '';
@@ -306,6 +355,12 @@ export default function ChatPanel({ roomId, socket, currentUserId, active, exter
           );
         })}
       </div>
+
+      {heldRolls.length > 0 && (
+        <div className="chat-roll-pending muted">
+          Rolando {heldRolls[0].rollData?.expression || 'dado'}...
+        </div>
+      )}
 
       <form className="chat-form" onSubmit={send}>
         <input

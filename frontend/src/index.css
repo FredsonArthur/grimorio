@@ -585,7 +585,7 @@ button.link {
 }
 
 /* ==========================================================================
-   Animação de Rolagem de Dados (Overlay no Mapa)
+   Animação de Rolagem de Dados (Pseudo-3D / Overlay no Mapa)
    ========================================================================== */
 .dice-overlay {
   position: absolute;
@@ -607,8 +607,8 @@ button.link {
   flex-direction: column;
   align-items: center;
   gap: 0.65rem;
-  min-width: 190px;
-  padding: 1.1rem 1.5rem;
+  min-width: 196px;
+  padding: 1.15rem 1.55rem;
   background: rgba(20, 16, 31, 0.86);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
@@ -633,33 +633,58 @@ button.link {
   color: var(--muted);
 }
 
-.dice-die {
-  width: 78px;
-  height: 78px;
+.dice-3d-rig {
+  position: relative;
+  width: 104px;
+  height: 104px;
   display: grid;
   place-items: center;
-  background: linear-gradient(145deg, #2a2042, #171226);
-  border: 2px solid var(--accent);
-  border-radius: 16px;
-  box-shadow: inset 0 0 14px rgba(201, 162, 75, 0.22), 0 8px 20px rgba(0, 0, 0, 0.45);
+  perspective: 900px;
 }
 
-/* Formatos sutis por tipo de dado */
+.dice-die {
+  position: relative;
+  z-index: 2;
+  width: 82px;
+  height: 82px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  background:
+    radial-gradient(circle at 28% 22%, rgba(255, 232, 168, 0.28), transparent 55%),
+    linear-gradient(155deg, #352754 0%, #1c152e 58%, #100c1c 100%);
+  border: 2px solid var(--accent);
+  border-radius: 18px;
+  box-shadow:
+    inset 0 2px 3px rgba(255, 240, 195, 0.35),
+    inset 0 -6px 12px rgba(8, 5, 15, 0.75),
+    0 12px 24px rgba(0, 0, 0, 0.55);
+}
+
+.dice-die-gloss {
+  position: absolute;
+  inset: -45% -25%;
+  background: linear-gradient(
+    115deg,
+    transparent 32%,
+    rgba(255, 255, 255, 0.14) 48%,
+    rgba(255, 255, 255, 0.04) 56%,
+    transparent 70%
+  );
+  pointer-events: none;
+}
+
+/* Formatos por tipo de dado */
 .dice-die.die-d4 {
   clip-path: polygon(50% 6%, 96% 88%, 4% 88%);
   border-radius: 0;
-  padding-top: 14px;
+  padding-top: 16px;
 }
 
 .dice-die.die-d8,
 .dice-die.die-d10 {
-  transform: rotate(45deg);
-  border-radius: 10px;
-}
-
-.dice-die.die-d8 .dice-die-value,
-.dice-die.die-d10 .dice-die-value {
-  transform: rotate(-45deg);
+  border-radius: 12px;
 }
 
 .dice-die.die-d12,
@@ -673,15 +698,32 @@ button.link {
 }
 
 .dice-die-value {
+  position: relative;
+  z-index: 2;
   font-family: Georgia, serif;
-  font-size: 1.75rem;
+  font-size: 1.8rem;
   font-weight: 700;
   color: var(--accent);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
   line-height: 1;
+}
+
+.dice-stage.is-nat20 .dice-die {
+  border-color: #4ade80;
+  background:
+    radial-gradient(circle at 28% 22%, rgba(187, 247, 208, 0.32), transparent 55%),
+    linear-gradient(155deg, #1b4332 0%, #10261d 60%, #091610 100%);
 }
 
 .dice-stage.is-nat20 .dice-die-value {
   color: #4ade80;
+}
+
+.dice-stage.is-nat1 .dice-die {
+  border-color: var(--danger);
+  background:
+    radial-gradient(circle at 28% 22%, rgba(254, 202, 202, 0.28), transparent 55%),
+    linear-gradient(155deg, #471b22 0%, #271015 60%, #15080b 100%);
 }
 
 .dice-stage.is-nat1 .dice-die-value {
@@ -689,11 +731,32 @@ button.link {
 }
 
 .dice-die.spinning {
-  animation: diceTumble 0.68s cubic-bezier(0.25, 0.8, 0.35, 1);
+  animation: dicePseudo3DTumble 0.68s cubic-bezier(0.22, 0.85, 0.32, 1.05);
 }
 
 .dice-die.landed {
-  animation: diceSettle 0.28s cubic-bezier(0.2, 1.4, 0.4, 1);
+  animation: dicePseudo3DSettle 0.32s cubic-bezier(0.2, 1.45, 0.38, 1);
+}
+
+.dice-floor-shadow {
+  position: absolute;
+  bottom: 2px;
+  width: 66px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.75) 0%, transparent 72%);
+  filter: blur(3px);
+  z-index: 1;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.dice-floor-shadow.is-elevated {
+  animation: diceShadowHover 0.68s ease-in-out;
+}
+
+.dice-floor-shadow.is-grounded {
+  transform: scale(1.05);
+  opacity: 0.85;
 }
 
 .dice-stage-meta {
@@ -726,27 +789,45 @@ button.link {
   }
 }
 
-@keyframes diceTumble {
+@keyframes dicePseudo3DTumble {
   0% {
-    transform: scale(0.7) rotate(-25deg);
+    transform: translateY(8px) scale(0.72) rotateX(38deg) rotateY(-45deg) rotateZ(-18deg);
   }
-  30% {
-    transform: scale(1.12) rotate(18deg) translateY(-10px);
+  32% {
+    transform: translateY(-16px) scale(1.14) rotateX(-28deg) rotateY(145deg) rotateZ(14deg);
   }
-  65% {
-    transform: scale(0.95) rotate(-12deg) translateY(4px);
+  68% {
+    transform: translateY(-5px) scale(0.98) rotateX(22deg) rotateY(270deg) rotateZ(-9deg);
   }
   100% {
-    transform: scale(1) rotate(0deg) translateY(0);
+    transform: translateY(0) scale(1) rotateX(0deg) rotateY(360deg) rotateZ(0deg);
   }
 }
 
-@keyframes diceSettle {
+@keyframes dicePseudo3DSettle {
   0% {
-    transform: scale(1.22);
+    transform: translateY(-8px) scale(1.22) rotateX(16deg);
+  }
+  60% {
+    transform: translateY(2px) scale(0.95) rotateX(-6deg);
   }
   100% {
-    transform: scale(1);
+    transform: translateY(0) scale(1) rotateX(0deg);
+  }
+}
+
+@keyframes diceShadowHover {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    opacity: 0.85;
+  }
+  35% {
+    transform: translateY(6px) scale(0.58);
+    opacity: 0.38;
+  }
+  70% {
+    transform: translateY(2px) scale(0.76);
+    opacity: 0.58;
   }
 }
 
@@ -1070,6 +1151,13 @@ button.link {
   background: rgba(229, 100, 107, 0.18);
   border: 1px solid var(--danger);
   color: var(--danger);
+}
+
+.chat-roll-pending {
+  padding: 0.3rem 1rem;
+  font-size: 0.78rem;
+  border-top: 1px dashed var(--border);
+  background: rgba(201, 162, 75, 0.05);
 }
 
 .chat-form {
