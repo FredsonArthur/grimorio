@@ -21,10 +21,12 @@ export default function Mesa() {
   const [tab, setTab] = useState('chat');
   const [drawer, setDrawer] = useState(null); // { kind: 'sheet', id } | { kind: 'new', type }
   const [refreshKey, setRefreshKey] = useState(0);
+  const [externalMessage, setExternalMessage] = useState(null);
 
   useEffect(() => {
     setRoom(null);
     setError('');
+    setExternalMessage(null);
     api(`/rooms/${id}`)
       .then((data) => setRoom(data.room))
       .catch((err) => setError(err.message));
@@ -74,6 +76,13 @@ export default function Mesa() {
         : 'Nova ficha de NPC'
       : 'Ficha';
 
+  function handleRollCreated(message) {
+    setTab('chat');
+    if (message) {
+      setExternalMessage(message);
+    }
+  }
+
   return (
     <div className="mesa">
       <header className="mesa-topbar">
@@ -84,7 +93,7 @@ export default function Mesa() {
 
       <div className="mesa-body">
         <aside className="mesa-left">
-          <ToolsSidebar />
+          <ToolsSidebar roomId={id} onRollCreated={handleRollCreated} />
         </aside>
 
         <main className="mesa-center">
@@ -112,7 +121,13 @@ export default function Mesa() {
           </div>
 
           <div className="tab-panel flush" hidden={tab !== 'chat'}>
-            <ChatPanel roomId={id} socket={socket} currentUserId={user.id} active={tab === 'chat'} />
+            <ChatPanel
+              roomId={id}
+              socket={socket}
+              currentUserId={user.id}
+              active={tab === 'chat'}
+              externalMessage={externalMessage}
+            />
           </div>
 
           <div className="tab-panel" hidden={tab !== 'fichas'}>

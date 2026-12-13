@@ -16,6 +16,11 @@ enum CharacterType {
   NPC
 }
 
+enum MessageType {
+  TEXT
+  ROLL
+}
+
 model User {
   id                    String        @id @default(uuid())
   name                  String
@@ -88,13 +93,15 @@ model Character {
 }
 
 model ChatMessage {
-  id        String   @id @default(uuid())
-  roomId    String   @map("room_id")
-  userId    String?  @map("user_id")
+  id        String      @id @default(uuid())
+  roomId    String      @map("room_id")
+  userId    String?     @map("user_id")
+  type      MessageType @default(TEXT)
   content   String
-  createdAt DateTime @default(now()) @map("created_at")
-  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  rollData  Json?       @map("roll_data")
+  createdAt DateTime    @default(now()) @map("created_at")
+  room      Room        @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([roomId, createdAt])
   @@map("chat_messages")

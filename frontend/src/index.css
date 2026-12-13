@@ -1,3 +1,6 @@
+/* ==========================================================================
+   Variáveis & Reset
+   ========================================================================== */
 :root {
   --bg: #14101f;
   --surface: #1f1830;
@@ -6,95 +9,217 @@
   --muted: #9a8fb5;
   --accent: #c9a24b;
   --danger: #e5646b;
+  --radius-sm: 8px;
+  --radius-md: 12px;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, sans-serif;
+  font-family: system-ui, -apple-system, sans-serif;
 }
 
-h1, h2, h3 { font-family: Georgia, serif; margin: 0 0 0.5rem; }
-.subtitle { color: var(--muted); margin: 0 0 1rem; }
-.center { text-align: center; margin-top: 4rem; }
+h1, h2, h3 {
+  font-family: Georgia, serif;
+  margin: 0 0 0.5rem;
+}
 
-.auth-page { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }
+a {
+  color: var(--accent);
+}
 
-.card {
-  background: var(--surface);
+/* ==========================================================================
+   Utilitários & Tipografia
+   ========================================================================== */
+.subtitle {
+  color: var(--muted);
+  margin: 0 0 1rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.center {
+  text-align: center;
+  margin-top: 4rem;
+}
+
+.alt {
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+.error {
+  color: var(--danger);
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.prewrap {
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.actions.stack button {
+  flex: 1 1 100%;
+}
+
+/* ==========================================================================
+   Formulários & Controles
+   ========================================================================== */
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+input,
+select,
+textarea {
+  padding: 0.6rem;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 1.5rem;
-  width: 100%;
-  max-width: 380px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.form-section {
+  border: 0;
+  padding: 0;
+  margin: 0;
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
 }
 
-label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; color: var(--muted); }
+.form-section legend {
+  font-family: Georgia, serif;
+  font-size: 1.15rem;
+  padding: 0;
+  margin-bottom: 0.5rem;
+}
 
-input {
-  padding: 0.6rem;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg);
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
   color: var(--text);
+}
+
+.check input {
+  width: auto;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.5rem 1rem;
+}
+
+/* ==========================================================================
+   Botões & Badges
+   ========================================================================== */
+button,
+.btn {
+  display: inline-block;
+  padding: 0.7rem 1rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #1a1408;
+  font-weight: 600;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
 }
 
 button {
   padding: 0.7rem;
-  border: 0;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #1a1408;
-  font-weight: 600;
-  cursor: pointer;
 }
-button:disabled { opacity: 0.5; cursor: not-allowed; }
-button.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); margin-left: 0.75rem; }
 
-a { color: var(--accent); }
-.alt { text-align: center; font-size: 0.9rem; color: var(--muted); margin: 0; }
-.error { color: var(--danger); margin: 0; font-size: 0.9rem; }
-
-.topbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.75rem 1.5rem;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
-.content { padding: 2rem 1.5rem; max-width: 720px; margin: 0 auto; }
-.content .card { max-width: none; }
 
-/* Salas */
-.muted { color: var(--muted); }
-.row { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
-.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.actions button.ghost { margin-left: 0; }
-.form { display: flex; flex-direction: column; gap: 0.75rem; }
-
-textarea {
-  padding: 0.6rem;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg);
+button.ghost,
+.btn.ghost {
+  background: transparent;
   color: var(--text);
-  font-family: inherit;
-  resize: vertical;
+  border: 1px solid var(--border);
 }
 
-button.danger { background: var(--danger); color: #fff; }
+button.ghost {
+  margin-left: 0.75rem;
+}
 
-.content .card + .card { margin-top: 1rem; }
-.room-list { display: grid; gap: 1rem; margin-top: 1rem; }
-.room-card { color: var(--text); text-decoration: none; }
-.room-card:hover { border-color: var(--accent); }
+.actions button.ghost,
+.form button.ghost {
+  margin-left: 0;
+}
+
+button.danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+button.link {
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font-weight: normal;
+  text-decoration: underline;
+}
+
+.btn.small {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+}
 
 .badge {
   font-size: 0.75rem;
@@ -104,97 +229,198 @@ button.danger { background: var(--danger); color: #fff; }
   color: var(--muted);
   white-space: nowrap;
 }
-.badge.master { border-color: var(--accent); color: var(--accent); }
 
-.members { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.members li { display: flex; justify-content: space-between; align-items: center; }
+.badge.master {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 
+/* ==========================================================================
+   Layout Base, Autenticação & Cards
+   ========================================================================== */
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
 
-/* Melhorias das salas */
-select {
-  padding: 0.6rem;
-  border-radius: 8px;
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.content {
+  padding: 2rem 1.5rem;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.card {
+  background: var(--surface);
   border: 1px solid var(--border);
-  background: var(--bg);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.content .card,
+.drawer-body .card {
+  max-width: none;
+}
+
+.content .card + .card,
+.drawer-body .card + .card {
+  margin-top: 1rem;
+}
+
+/* ==========================================================================
+   Salas & Membros
+   ========================================================================== */
+.room-list {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.room-card {
   color: var(--text);
-  font-family: inherit;
-}
-
-.btn {
-  display: inline-block;
-  padding: 0.7rem 1rem;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #1a1408;
-  font-weight: 600;
   text-decoration: none;
-  text-align: center;
+  cursor: pointer;
 }
-.btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
 
-.form { gap: 1.5rem; }
-.form-section { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.75rem; }
-.form-section legend { font-family: Georgia, serif; font-size: 1.15rem; padding: 0; margin-bottom: 0.5rem; }
-.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-@media (max-width: 600px) {
-  .form-grid { grid-template-columns: 1fr; }
+.room-card:hover {
+  border-color: var(--accent);
 }
-.hint { font-size: 0.8rem; color: var(--muted); }
 
-.cover { width: 100%; height: 140px; object-fit: cover; border-radius: 8px; }
-.cover-preview { width: 100%; max-height: 160px; object-fit: cover; border-radius: 8px; }
+.room-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
-.info { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0; }
-.info dt { color: var(--muted); }
-.info dd { margin: 0; }
+.members {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.members li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cover {
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+.cover-preview {
+  width: 100%;
+  max-height: 160px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
+
+.info {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.info dt {
+  color: var(--muted);
+}
+
+.info dd {
+  margin: 0;
+}
 
 .invite-link {
   display: block;
   word-break: break-all;
   padding: 0.6rem;
   border: 1px dashed var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
 }
 
-/* Botão dentro de formulários (reenvio de e-mail) */
-.form button.ghost { margin-left: 0; }
-
-
-/* Fichas */
-.check { flex-direction: row; align-items: center; gap: 0.5rem; color: var(--text); }
-.check input { width: auto; }
-.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.5rem 1rem; }
-
-.abilities-edit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
-@media (max-width: 600px) {
-  .abilities-edit { grid-template-columns: repeat(2, 1fr); }
+/* ==========================================================================
+   Fichas de Personagem & Criaturas
+   ========================================================================== */
+.group-title {
+  margin: 1rem 0 0.25rem;
+  font-family: Georgia, serif;
+  color: var(--muted);
 }
 
-.attack-row { display: grid; grid-template-columns: 2fr 1fr 2fr auto; gap: 0.5rem; }
-@media (max-width: 600px) {
-  .attack-row { grid-template-columns: 1fr; }
+.sheets-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 }
 
-.group-title { margin: 1rem 0 0.25rem; font-family: Georgia, serif; color: var(--muted); }
-.sheet-list { display: grid; gap: 0.5rem; }
+.sheet-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
 .sheet-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
+  width: 100%;
   padding: 0.75rem;
+  background: transparent;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--text);
+  font: inherit;
+  font-weight: normal;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
 }
-.sheet-item:hover { border-color: var(--accent); }
 
-.sheet-header { display: flex; align-items: center; gap: 1rem; }
-.portrait { width: 84px; height: 84px; object-fit: cover; border-radius: 50%; border: 1px solid var(--border); }
+.sheet-item:hover {
+  border-color: var(--accent);
+}
 
-.stat-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+.sheet-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.portrait {
+  width: 84px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+
+.stat-boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
 .stat {
   display: flex;
   flex-direction: column;
@@ -203,12 +429,22 @@ select {
   padding: 0.75rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   text-align: center;
 }
-.stat strong { font-size: 1.4rem; font-family: Georgia, serif; }
 
-.abilities { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 0.75rem; margin-top: 1rem; }
+.stat strong {
+  font-size: 1.4rem;
+  font-family: Georgia, serif;
+}
+
+.abilities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
 .ability {
   display: flex;
   flex-direction: column;
@@ -216,48 +452,54 @@ select {
   padding: 0.75rem 0.5rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
-}
-.ability strong { font-size: 1.6rem; font-family: Georgia, serif; }
-
-.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
-.two-col .card + .card { margin-top: 0; }
-@media (max-width: 700px) {
-  .two-col { grid-template-columns: 1fr; }
+  border-radius: var(--radius-sm);
 }
 
-.proficiencies { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
-.proficiencies li { display: flex; justify-content: space-between; gap: 0.75rem; }
+.ability strong {
+  font-size: 1.6rem;
+  font-family: Georgia, serif;
+}
 
-.prewrap { white-space: pre-wrap; margin: 0; }
+.abilities-edit {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem;
+}
 
+.attack-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 2fr auto;
+  gap: 0.5rem;
+}
 
-/* Cartão de sala clicável */
-.room-card { cursor: pointer; }
-.room-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.btn.small { padding: 0.4rem 0.8rem; font-size: 0.85rem; }
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+}
 
-/* Botão com aparência de link */
-button.link {
-  background: none;
+.two-col .card + .card {
+  margin-top: 0;
+}
+
+.proficiencies {
+  list-style: none;
+  margin: 0;
   padding: 0;
-  color: var(--accent);
-  font-weight: normal;
-  text-decoration: underline;
+  display: grid;
+  gap: 0.35rem;
 }
 
-/* Itens de ficha agora são botões */
-.sheet-item {
-  background: transparent;
-  width: 100%;
-  font: inherit;
-  font-weight: normal;
-  text-align: left;
-  cursor: pointer;
+.proficiencies li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
-.actions.stack button { flex: 1 1 100%; }
 
-/* A mesa */
+/* ==========================================================================
+   A Mesa (Mapa, Ferramentas & Abas)
+   ========================================================================== */
 .mesa {
   --grid: #2a2140;
   --grid-strong: #3a2f57;
@@ -266,6 +508,7 @@ button.link {
   height: 100vh;
   height: 100dvh;
 }
+
 .mesa-topbar {
   display: flex;
   align-items: center;
@@ -275,19 +518,30 @@ button.link {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
+
 .mesa-body {
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: 220px 1fr 360px;
 }
+
 .mesa-left {
+  position: relative;
+  z-index: 20;
   background: var(--surface);
   border-right: 1px solid var(--border);
   padding: 1rem;
-  overflow-y: auto;
+  overflow: visible;
 }
-.mesa-center { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+
+.mesa-center {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .mesa-right {
   display: flex;
   flex-direction: column;
@@ -297,7 +551,13 @@ button.link {
 }
 
 /* Mapa quadriculado */
-.map-viewport { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.map-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
 .map-board {
   position: absolute;
   inset: 0;
@@ -309,6 +569,7 @@ button.link {
     linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 250px 250px, 250px 250px, 50px 50px, 50px 50px;
 }
+
 .map-hint {
   position: absolute;
   left: 1rem;
@@ -317,14 +578,25 @@ button.link {
   padding: 0.35rem 0.75rem;
   background: rgba(20, 16, 31, 0.8);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 0.85rem;
   pointer-events: none;
 }
 
-/* Ferramentas */
-.tool-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+/* Ferramentas & Janela Flutuante de Dados */
+.tool-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.tool-item {
+  position: relative;
+}
+
 .tool {
   width: 100%;
   display: flex;
@@ -338,10 +610,110 @@ button.link {
   font-weight: normal;
   text-align: left;
 }
-.tool small { color: var(--muted); }
+
+.tool:not(:disabled):hover,
+.tool.active {
+  border-color: var(--accent);
+}
+
+.tool small {
+  color: var(--muted);
+}
+
+.tool.active small {
+  color: var(--accent);
+}
+
+.dice-popover {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 0.75rem);
+  z-index: 30;
+  width: 268px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.85rem;
+  background: rgba(31, 24, 48, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+.dice-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+
+.dice-popover-close {
+  background: transparent;
+  border: 0;
+  padding: 0 0.25rem;
+  color: var(--muted);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.dice-popover-close:hover {
+  color: var(--text);
+}
+
+.dice-controls {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.dice-field {
+  flex: 1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+}
+
+.dice-field input {
+  width: 66px;
+  padding: 0.35rem 0.4rem;
+  font-size: 0.85rem;
+  text-align: center;
+  background: rgba(20, 16, 31, 0.85);
+}
+
+.dice-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35rem;
+}
+
+.dice-btn {
+  margin-left: 0;
+  padding: 0.45rem 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  background: rgba(20, 16, 31, 0.7);
+}
+
+.dice-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.dice-popover-error {
+  font-size: 0.8rem;
+}
 
 /* Abas da barra direita */
-.tabs { display: flex; border-bottom: 1px solid var(--border); }
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
 .tab {
   flex: 1;
   padding: 0.75rem;
@@ -351,31 +723,204 @@ button.link {
   border-bottom: 2px solid transparent;
   font-weight: normal;
 }
-.tab.active { color: var(--text); border-bottom-color: var(--accent); }
-.tab-panel { flex: 1; min-height: 0; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem; }
-.tab-panel.flush { padding: 0; overflow: hidden; }
-.tab-panel[hidden] { display: none; }
-.sheets-panel { display: flex; flex-direction: column; gap: 0.75rem; }
 
-/* Chat */
-.chat { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.chat-status { padding: 0.4rem 1rem; font-size: 0.8rem; border-bottom: 1px solid var(--border); }
-.chat-error { padding: 0.5rem 1rem 0; }
-.chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem 1rem; }
+.tab.active {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.tab-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.tab-panel.flush {
+  padding: 0;
+  overflow: hidden;
+}
+
+.tab-panel[hidden] {
+  display: none;
+}
+
+/* ==========================================================================
+   Chat & Resultados de Rolagem (d4–d100)
+   ========================================================================== */
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.chat-status {
+  padding: 0.4rem 1rem;
+  font-size: 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-error {
+  padding: 0.5rem 1rem 0;
+}
+
+.chat-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
 .chat-msg {
   align-self: flex-start;
   max-width: 92%;
   padding: 0.5rem 0.75rem;
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
-.chat-msg.mine { align-self: flex-end; border-color: var(--accent); }
-.chat-meta { display: flex; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.15rem; }
-.chat-form { display: flex; gap: 0.5rem; padding: 0.75rem 1rem; border-top: 1px solid var(--border); }
-.chat-form input { flex: 1; min-width: 0; }
 
-/* Painel lateral sobre o mapa (fichas) */
+.chat-msg.mine {
+  align-self: flex-end;
+  border-color: var(--accent);
+}
+
+.chat-msg.is-roll {
+  width: 100%;
+  max-width: 100%;
+  background: rgba(201, 162, 75, 0.06);
+  border-color: rgba(201, 162, 75, 0.45);
+}
+
+.chat-msg.mine.is-roll {
+  border-color: var(--accent);
+}
+
+.chat-msg.is-roll.is-nat20,
+.chat-msg.mine.is-roll.is-nat20 {
+  background: rgba(74, 222, 128, 0.1);
+  border-color: #4ade80;
+}
+
+.chat-msg.is-roll.is-nat1,
+.chat-msg.mine.is-roll.is-nat1 {
+  background: rgba(229, 100, 107, 0.12);
+  border-color: var(--danger);
+}
+
+.chat-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.15rem;
+}
+
+.roll-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.15rem;
+}
+
+.roll-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.roll-expr {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.roll-total {
+  font-family: Georgia, serif;
+  font-size: 1.35rem;
+  color: var(--accent);
+  line-height: 1.1;
+}
+
+.roll-total.is-nat20 {
+  color: #4ade80;
+}
+
+.roll-total.is-nat1 {
+  color: var(--danger);
+}
+
+.roll-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.roll-dice-list {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--text);
+}
+
+.die-nat20 {
+  color: #4ade80;
+  font-weight: 700;
+}
+
+.die-nat1 {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.roll-mod {
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.roll-badge {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.roll-badge.nat20 {
+  background: rgba(74, 222, 128, 0.16);
+  border: 1px solid #4ade80;
+  color: #4ade80;
+}
+
+.roll-badge.nat1 {
+  background: rgba(229, 100, 107, 0.18);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+}
+
+.chat-form {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.chat-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Drawer (Painel Lateral de Fichas)
+   ========================================================================== */
 .drawer-backdrop {
   position: fixed;
   inset: 0;
@@ -384,6 +929,7 @@ button.link {
   justify-content: flex-end;
   background: rgba(0, 0, 0, 0.5);
 }
+
 .drawer {
   display: flex;
   flex-direction: column;
@@ -392,6 +938,7 @@ button.link {
   background: var(--bg);
   border-left: 1px solid var(--border);
 }
+
 .drawer-header {
   display: flex;
   justify-content: space-between;
@@ -400,16 +947,59 @@ button.link {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
-.drawer-header h3 { margin: 0; }
-.drawer-body { flex: 1; overflow-y: auto; padding: 1rem; }
-.drawer-body .card { max-width: none; }
-.drawer-body .card + .card { margin-top: 1rem; }
 
-/* Telas pequenas: a mesa vira uma coluna rolável */
+.drawer-header h3 {
+  margin: 0;
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+/* ==========================================================================
+   Responsividade
+   ========================================================================== */
 @media (max-width: 1000px) {
-  .mesa { height: auto; min-height: 100vh; }
-  .mesa-body { grid-template-columns: 1fr; }
-  .mesa-left { border-right: 0; border-bottom: 1px solid var(--border); }
-  .mesa-center { height: 50vh; }
-  .mesa-right { border-left: 0; border-top: 1px solid var(--border); height: 70vh; }
+  .mesa {
+    height: auto;
+    min-height: 100vh;
+  }
+  .mesa-body {
+    grid-template-columns: 1fr;
+  }
+  .mesa-left {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .mesa-center {
+    height: 50vh;
+  }
+  .mesa-right {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    height: 70vh;
+  }
+  .dice-popover {
+    position: static;
+    width: 100%;
+    margin-top: 0.5rem;
+  }
+}
+
+@media (max-width: 700px) {
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .form-grid,
+  .attack-row {
+    grid-template-columns: 1fr;
+  }
+  .abilities-edit {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
