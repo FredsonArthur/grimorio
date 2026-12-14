@@ -3,6 +3,7 @@ import { useAuth } from '../AuthContext';
 import { api } from '../api';
 import CharacterForm from './CharacterForm';
 import { ABILITIES, SKILLS, SIZES, modifier, proficiencyBonus, signed } from '../dnd';
+import { rolarIniciativaFicha } from '../utils/initiative';
 
 function Abilities({ abilities }) {
   return (
@@ -28,17 +29,28 @@ function TextBlock({ title, text }) {
   );
 }
 
-function Stat({ label, children, note }) {
+function Stat({ label, children, note, onLabelClick, labelTitle }) {
   return (
     <div className="stat">
-      <span className="muted">{label}</span>
+      {onLabelClick ? (
+        <button
+          type="button"
+          className="link initiative-trigger"
+          onClick={onLabelClick}
+          title={labelTitle}
+        >
+          {label}
+        </button>
+      ) : (
+        <span className="muted">{label}</span>
+      )}
       <strong>{children}</strong>
       {note && <small className="muted">{note}</small>}
     </div>
   );
 }
 
-function PlayerView({ data }) {
+function PlayerView({ data, onRollInitiative }) {
   const prof = proficiencyBonus(data.level);
   const mod = (key) => modifier(data.abilities[key]);
   const saveBonus = (key) => mod(key) + (data.savingThrows.includes(key) ? prof : 0);
@@ -61,7 +73,13 @@ function PlayerView({ data }) {
 
       <div className="stat-boxes">
         <Stat label="CA">{data.ac}</Stat>
-        <Stat label="Iniciativa">{signed(mod('dex'))}</Stat>
+        <Stat
+          label="Iniciativa"
+          onLabelClick={onRollInitiative}
+          labelTitle="Rolar iniciativa e enviar para a grade de turnos"
+        >
+          {signed(mod('dex'))}
+        </Stat>
         <Stat label="Deslocamento">{data.speed || '-'}</Stat>
         <Stat label="Proficiência">{signed(prof)}</Stat>
         <Stat label="Percepção passiva">{10 + skillBonus(perception)}</Stat>
@@ -122,7 +140,7 @@ function PlayerView({ data }) {
   );
 }
 
-function NpcView({ data }) {
+function NpcView({ data, onRollInitiative }) {
   const subtitle = [SIZES[data.size], data.creatureType].filter(Boolean).join(' ') || 'Criatura';
 
   return (
@@ -133,7 +151,13 @@ function NpcView({ data }) {
         <Stat label="CA">{data.ac}</Stat>
         <Stat label="Vida">{data.hp.current}/{data.hp.max}</Stat>
         <Stat label="Deslocamento">{data.speed || '-'}</Stat>
-        <Stat label="Iniciativa">{signed(modifier(data.abilities.dex))}</Stat>
+        <Stat
+          label="Iniciativa"
+          onLabelClick={onRollInitiative}
+          labelTitle="Rolar iniciativa e enviar para a grade de turnos"
+        >
+          {signed(modifier(data.abilities.dex))}
+        </Stat>
       </div>
 
       <Abilities abilities={data.abilities} />
@@ -153,7 +177,15 @@ function NpcView({ data }) {
   );
 }
 
-export default function CharacterSheet({ roomId, room, socket, characterId, onChanged, onClose }) {
+export default function CharacterSheet({
+  roomId,
+  room,
+  socket,
+  characterId,
+  onChanged,
+  onClose,
+  onRollInitiative,
+}) {
   const { user } = useAuth();
   const [character, setCharacter] = useState(null);
   const [error, setError] = useState('');
@@ -206,6 +238,12 @@ export default function CharacterSheet({ roomId, room, socket, characterId, onCh
   const canEdit = isMaster || isOwner;
   const players = room.members.filter((m) => m.role === 'PLAYER');
   const url = `/rooms/${roomId}/characters/${characterId}`;
+
+  function handleInitiativeClick() {
+    if (!character) return;
+    const resultado = rolarIniciativaFicha(character);
+    onRollInitiative?.(resultado);
+  }
 
   async function run(action) {
     setActionError('');
@@ -327,7 +365,11 @@ export default function CharacterSheet({ roomId, room, socket, characterId, onCh
       )}
 
       {!editing &&
-        (character.type === 'PLAYER' ? <PlayerView data={character.data} /> : <NpcView data={character.data} />)}
+        (character.type === 'PLAYER' ? (
+          <PlayerView data={character.data} onRollInitiative={handleInitiativeClick} />
+        ) : (
+          <NpcView data={character.data} onRollInitiative={handleInitiativeClick} />
+        ))}
     </>
   );
 }

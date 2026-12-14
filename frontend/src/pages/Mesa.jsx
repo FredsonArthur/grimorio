@@ -6,11 +6,13 @@ import { conectarSocket } from '../socket';
 import MapBoard from '../components/MapBoard';
 import DiceRollOverlay from '../components/DiceRollOverlay';
 import ToolsSidebar from '../components/ToolsSidebar';
+import InitiativeTracker from '../components/InitiativeTracker';
 import ChatPanel from '../components/ChatPanel';
 import SheetsPanel from '../components/SheetsPanel';
 import Drawer from '../components/Drawer';
 import CharacterSheet from '../components/CharacterSheet';
 import NewCharacterPanel from '../components/NewCharacterPanel';
+import { inserirOrdenadoIniciativa } from '../utils/initiative';
 
 export default function Mesa() {
   const { id } = useParams();
@@ -26,12 +28,18 @@ export default function Mesa() {
   const [latestRoll, setLatestRoll] = useState(null);
   const [releasedRoll, setReleasedRoll] = useState(null);
 
+  // Estado da grade lateral de Turnos de Iniciativa
+  const [initiativeList, setInitiativeList] = useState([]);
+  const [activeTurnIndex, setActiveTurnIndex] = useState(0);
+
   useEffect(() => {
     setRoom(null);
     setError('');
     setExternalMessage(null);
     setLatestRoll(null);
     setReleasedRoll(null);
+    setInitiativeList([]);
+    setActiveTurnIndex(0);
     api(`/rooms/${id}`)
       .then((data) => setRoom(data.room))
       .catch((err) => setError(err.message));
@@ -44,6 +52,22 @@ export default function Mesa() {
     return () => s.disconnect();
   }, []);
 
+  const aplicarEntradaIniciativa = useCallback((entrada) => {
+    setInitiativeList((prev) => {
+      const currentActiveSheetId = prev[activeTurnIndex]?.sheetId;
+      const ordenada = inserirOrdenadoIniciativa(prev, entrada);
+
+      if (currentActiveSheetId) {
+        const novoIndice = ordenada.findIndex((item) => item.sheetId === currentActiveSheetId);
+        if (novoIndice !== -1) {
+          setActiveTurnIndex(novoIndice);
+        }
+      }
+
+      return ordenada;
+    });
+  }, [activeTurnIndex]);
+
   useEffect(() => {
     if (!socket) return;
 
@@ -53,17 +77,90 @@ export default function Mesa() {
       }
     };
 
+    const onInitiativeUpdate = (payload) => {
+      if (payload?.roomId === id && payload?.entry) {
+        aplicarEntradaIniciativa(payload.entry);
+      }
+    };
+
+    const onInitiativeTurn = (payload) => {
+      if (payload?.roomId === id && typeof payload?.activeIndex === 'number') {
+        setActiveTurnIndex(payload.activeIndex);
+      }
+    };
+
+    const onInitiativeRemove = (payload) => {
+      if (payload?.roomId === id && payload?.sheetId) {
+        setInitiativeList((prev) => {
+          const next = prev.filter((item) => item.sheetId !== payload.sheetId);
+          setActiveTurnIndex((idx) => (next.length === 0 ? 0 : Math.min(idx, next.length - 1)));
+          return next;
+        });
+      }
+    };
+
+    const onInitiativeClear = (payload) => {
+      if (payload?.roomId === id) {
+        setInitiativeList([]);
+        setActiveTurnIndex(0);
+      }
+    };
+
     socket.on('room:deleted', onRoomClosed);
     socket.on('room:left', onRoomClosed);
+    socket.on('initiative:update', onInitiativeUpdate);
+    socket.on('initiative:turn', onInitiativeTurn);
+    socket.on('initiative:remove', onInitiativeRemove);
+    socket.on('initiative:clear', onInitiativeClear);
+
     return () => {
       socket.off('room:deleted', onRoomClosed);
       socket.off('room:left', onRoomClosed);
+      socket.off('initiative:update', onInitiativeUpdate);
+      socket.off('initiative:turn', onInitiativeTurn);
+      socket.off('initiative:remove', onInitiativeRemove);
+      socket.off('initiative:clear', onInitiativeClear);
     };
-  }, [socket, id, navigate]);
+  }, [socket, id, navigate, aplicarEntradaIniciativa]);
 
   const handleRollComplete = useCallback((completedRoll) => {
     setReleasedRoll(completedRoll);
   }, []);
+
+  const handleRollInitiative = useCallback(
+    (entrada) => {
+      aplicarEntradaIniciativa(entrada);
+      socket?.emit('initiative:update', { roomId: id, entry: entrada });
+    },
+    [aplicarEntradaIniciativa, socket, id]
+  );
+
+  const handleNextTurn = useCallback(() => {
+    setActiveTurnIndex((prev) => {
+      if (initiativeList.length === 0) return 0;
+      const next = (prev + 1) % initiativeList.length;
+      socket?.emit('initiative:turn', { roomId: id, activeIndex: next });
+      return next;
+    });
+  }, [initiativeList.length, socket, id]);
+
+  const handleRemoveInitiative = useCallback(
+    (sheetId) => {
+      setInitiativeList((prev) => {
+        const next = prev.filter((item) => item.sheetId !== sheetId);
+        setActiveTurnIndex((idx) => (next.length === 0 ? 0 : Math.min(idx, next.length - 1)));
+        return next;
+      });
+      socket?.emit('initiative:remove', { roomId: id, sheetId });
+    },
+    [socket, id]
+  );
+
+  const handleClearInitiative = useCallback(() => {
+    setInitiativeList([]);
+    setActiveTurnIndex(0);
+    socket?.emit('initiative:clear', { roomId: id });
+  }, [socket, id]);
 
   if (error) {
     return (
@@ -103,6 +200,13 @@ export default function Mesa() {
       <div className="mesa-body">
         <aside className="mesa-left">
           <ToolsSidebar roomId={id} onRollCreated={handleRollCreated} />
+          <InitiativeTracker
+            entries={initiativeList}
+            activeIndex={activeTurnIndex}
+            onNextTurn={handleNextTurn}
+            onRemoveEntry={handleRemoveInitiative}
+            onClearAll={handleClearInitiative}
+          />
         </aside>
 
         <main className="mesa-center">
@@ -178,6 +282,7 @@ export default function Mesa() {
               characterId={drawer.id}
               onChanged={refresh}
               onClose={() => setDrawer(null)}
+              onRollInitiative={handleRollInitiative}
             />
           )}
         </Drawer>

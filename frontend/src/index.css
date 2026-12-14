@@ -706,6 +706,151 @@ button.link {
   color: var(--accent);
 }
 
+/* ==========================================================================
+   Grade Lateral de Turnos de Iniciativa
+   ========================================================================== */
+.initiative-panel {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.initiative-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 0.65rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.initiative-empty {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.initiative-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.initiative-grid-head {
+  display: grid;
+  grid-template-columns: 20px 1fr 42px 20px;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0 0.35rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.72rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.initiative-grid-head .num-col {
+  text-align: right;
+}
+
+.initiative-row {
+  display: grid;
+  grid-template-columns: 20px 1fr 42px 20px;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.35rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: rgba(31, 24, 48, 0.55);
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.initiative-row.is-active {
+  border-color: var(--accent);
+  background: rgba(201, 162, 75, 0.14);
+}
+
+.init-rank {
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.initiative-row.is-active .init-rank {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.init-combatant {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.init-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.init-meta {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.init-score {
+  font-family: Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--accent);
+  text-align: right;
+}
+
+.init-score.is-nat20 {
+  color: #4ade80;
+}
+
+.init-score.is-nat1 {
+  color: var(--danger);
+}
+
+.init-remove {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.init-remove:hover {
+  color: var(--danger);
+}
+
+.initiative-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.initiative-actions .btn {
+  flex: 1;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.initiative-trigger {
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.initiative-trigger:hover {
+  color: #f5dfa0;
+}
+
 .dice-popover {
   position: absolute;
   top: 0;
