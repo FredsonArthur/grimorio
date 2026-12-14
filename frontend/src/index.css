@@ -585,67 +585,58 @@ button.link {
 }
 
 /* ==========================================================================
-   Animação 3D de Rolagem com Física na Mesa
+   Animação 3D de Rolagem em Tela Cheia (Caixa com Limites na Viewport)
    ========================================================================== */
 .dice-overlay {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 15;
-  display: grid;
-  place-items: center;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 60;
   pointer-events: none;
   overflow: hidden;
+  transition: opacity 0.35s ease;
 }
 
-.dice-3d-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.2rem;
-  transition: opacity 0.35s ease, transform 0.35s ease;
-}
-
-.dice-3d-wrap.phase-leaving {
+.dice-overlay.phase-leaving {
   opacity: 0;
-  transform: translateY(-10px) scale(0.95);
 }
 
 .dice-3d-canvas {
-  width: 260px;
-  height: 210px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   display: block;
-  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
 }
 
 .dice-throw-caption {
+  position: fixed;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.1rem;
-  padding: 0.25rem 0.7rem;
+  padding: 0.28rem 0.75rem;
   border-radius: 999px;
-  background: rgba(20, 16, 31, 0.78);
+  background: rgba(20, 16, 31, 0.84);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(201, 162, 75, 0.35);
+  border: 1px solid rgba(201, 162, 75, 0.4);
   font-size: 0.78rem;
-  transition: opacity 0.2s ease;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: diceCaptionPop 0.2s ease-out;
 }
 
-.dice-3d-wrap.is-nat20 .dice-throw-caption {
-  border-color: rgba(74, 222, 128, 0.65);
+.dice-overlay.is-nat20 .dice-throw-caption {
+  border-color: rgba(74, 222, 128, 0.7);
 }
 
-.dice-3d-wrap.is-nat1 .dice-throw-caption {
-  border-color: rgba(229, 100, 107, 0.65);
-}
-
-.dice-throw-caption.is-rolling {
-  opacity: 0.75;
-}
-
-.dice-throw-caption.is-visible {
-  opacity: 1;
+.dice-overlay.is-nat1 .dice-throw-caption {
+  border-color: rgba(229, 100, 107, 0.7);
 }
 
 .dice-stage-user {
@@ -662,6 +653,17 @@ button.link {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   color: var(--accent);
   font-size: 0.74rem;
+}
+
+@keyframes diceCaptionPop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
 }
 
 /* Ferramentas & Janela Flutuante de Dados */
@@ -1089,4 +1091,4 @@ button.link {
   .abilities-edit {
     grid-template-columns: repeat(2, 1fr);
   }
-} 
+}

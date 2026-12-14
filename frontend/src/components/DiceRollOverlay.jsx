@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-const DURATION_MS = 1400; // Mesmo tempo para rolar (1400ms) e para exibir o número final (1400ms)
+const DURATION_MS = 1650; // Tempo da rolagem ricocheteando pela tela inteira
+const HOLD_MS = 1650;     // Mesmo tempo exibindo o resultado exatamente onde o dado parou
 const LEAVE_MS = 350;
 
 function obterDestaqueD20(rollData) {
@@ -20,46 +21,84 @@ function hashSeed(str) {
   return (h >>> 0) / 4294967295;
 }
 
-function criarGeometriaDado(faces) {
+function criarIcosaedro() {
   const phi = (1 + Math.sqrt(5)) / 2;
+  const rawVerts = [
+    [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
+    [0, -1, phi], [0, 1, phi], [0, -1, -phi], [0, 1, -phi],
+    [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1],
+  ];
+  const maxLen = Math.hypot(1, phi);
+  const vertices = rawVerts.map(([x, y, z]) => [x / maxLen, y / maxLen, z / maxLen]);
+  const faces = [
+    [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+    [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+    [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+    [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
+  ];
+  return { vertices, faces };
+}
 
+// Dodecaedro fechado construído como dual exato do icosaedro (12 faces pentagonais)
+function criarDodecaedro() {
+  const ico = criarIcosaedro();
+
+  // Cada um dos 20 triângulos do icosaedro gera 1 vértice do dodecaedro (centro normalizado)
+  const rawVerts = ico.faces.map(([a, b, c]) => {
+    const va = ico.vertices[a];
+    const vb = ico.vertices[b];
+    const vc = ico.vertices[c];
+    const cx = (va[0] + vb[0] + vc[0]) / 3;
+    const cy = (va[1] + vb[1] + vc[1]) / 3;
+    const cz = (va[2] + vb[2] + vc[2]) / 3;
+    const len = Math.hypot(cx, cy, cz) || 1;
+    return [cx / len, cy / len, cz / len];
+  });
+
+  // Cada um dos 12 vértices do icosaedro gera 1 face pentagonal fechada
+  const faces = ico.vertices.map((normal, vIdx) => {
+    const [nx, ny, nz] = normal;
+    // Base ortonormal tangente ao plano do pentágono
+    const ref = Math.abs(ny) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    let ux = ref[1] * nz - ref[2] * ny;
+    let uy = ref[2] * nx - ref[0] * nz;
+    let uz = ref[0] * ny - ref[1] * nx;
+    const uLen = Math.hypot(ux, uy, uz) || 1;
+    ux /= uLen;
+    uy /= uLen;
+    uz /= uLen;
+
+    const vx = ny * uz - nz * uy;
+    const vy = nz * ux - nx * uz;
+    const vz = nx * uy - ny * ux;
+
+    const adjFaceIndices = [];
+    ico.faces.forEach((tri, fIdx) => {
+      if (tri.includes(vIdx)) {
+        const p = rawVerts[fIdx];
+        const dx = p[0] - nx;
+        const dy = p[1] - ny;
+        const dz = p[2] - nz;
+        const ang = Math.atan2(dx * vx + dy * vy + dz * vz, dx * ux + dy * uy + dz * uz);
+        adjFaceIndices.push({ fIdx, ang });
+      }
+    });
+
+    adjFaceIndices.sort((a, b) => a.ang - b.ang);
+    return adjFaceIndices.map((item) => item.fIdx);
+  });
+
+  return { vertices: rawVerts, faces, isSphere: false };
+}
+
+function criarGeometriaDado(faces) {
   if (faces === 20) {
-    const rawVerts = [
-      [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
-      [0, -1, phi], [0, 1, phi], [0, -1, -phi], [0, 1, -phi],
-      [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1],
-    ];
-    const maxLen = Math.hypot(1, phi);
-    const vertices = rawVerts.map(([x, y, z]) => [x / maxLen, y / maxLen, z / maxLen]);
-    const facesIdx = [
-      [0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
-      [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-      [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
-      [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
-    ];
+    const { vertices, faces: facesIdx } = criarIcosaedro();
     return { vertices, faces: facesIdx, isSphere: false };
   }
 
   if (faces === 12) {
-    const a = 1 / Math.sqrt(3);
-    const b = a / phi;
-    const c = a * phi;
-    const rawVerts = [
-      [-a, -a, -a], [-a, -a, a], [-a, a, -a], [-a, a, a],
-      [a, -a, -a], [a, -a, a], [a, a, -a], [a, a, a],
-      [0, -b, -c], [0, -b, c], [0, b, -c], [0, b, c],
-      [-b, -c, 0], [-b, c, 0], [b, -c, 0], [b, c, 0],
-      [-c, 0, -b], [c, 0, -b], [-c, 0, b], [c, 0, b],
-    ];
-    const rMax = Math.max(...rawVerts.map(([x, y, z]) => Math.hypot(x, y, z)));
-    const vertices = rawVerts.map(([x, y, z]) => [x / rMax, y / rMax, z / rMax]);
-    const facesIdx = [
-      [3, 11, 9, 1, 18], [3, 18, 16, 2, 13], [3, 13, 15, 7, 11],
-      [1, 9, 5, 12, 18], [18, 12, 16], [2, 16, 8, 10, 13],
-      [7, 15, 19, 17, 11], [11, 17, 10], [5, 9, 11, 17, 19, 14, 4, 12],
-      [0, 16, 18, 12, 4, 8], [6, 15, 13, 10, 8, 14, 19, 17], [0, 8, 10, 2, 16],
-    ];
-    return { vertices, faces: facesIdx, isSphere: false };
+    return criarDodecaedro();
   }
 
   if (faces === 10) {
@@ -179,9 +218,46 @@ function rotacionarPonto([x, y, z], rx, ry, rz) {
   return [x3, y3, z2];
 }
 
+function gerarArremessoAleatorio(width, height, margin, seedA, seedB, seedC) {
+  const lado = Math.floor(seedA * 4);
+  const posRel = 0.12 + seedB * 0.76;
+  const forca = 1550 + seedC * 850;
+
+  let x = width * 0.5;
+  let y = height * 0.5;
+
+  if (lado === 0) {
+    x = margin + 4;
+    y = height * posRel;
+  } else if (lado === 1) {
+    x = width - margin - 4;
+    y = height * posRel;
+  } else if (lado === 2) {
+    x = width * posRel;
+    y = margin + 4;
+  } else {
+    x = width * posRel;
+    y = height - margin - 4;
+  }
+
+  const alvoX = width * (0.25 + ((seedB + seedC) % 1) * 0.5);
+  const alvoY = height * (0.25 + ((seedA + seedC) % 1) * 0.5);
+  const dx = alvoX - x;
+  const dy = alvoY - y;
+  const dist = Math.hypot(dx, dy) || 1;
+
+  return {
+    x,
+    y,
+    vx: (dx / dist) * forca,
+    vy: (dy / dist) * forca,
+  };
+}
+
 export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
   const [activeRoll, setActiveRoll] = useState(null);
-  const [uiPhase, setUiPhase] = useState('idle'); // 'idle' | 'rolling' | 'showing' | 'leaving'
+  const [uiPhase, setUiPhase] = useState('idle');
+  const [captionPos, setCaptionPos] = useState(null);
   const canvasRef = useRef(null);
   const playedIdsRef = useRef(new Set());
   const onCompleteRef = useRef(onRollComplete);
@@ -191,7 +267,6 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
     onCompleteRef.current = onRollComplete;
   }, [onRollComplete]);
 
-  // Inicia apenas uma vez por roll.id e nunca reinicia por re-render externo
   useEffect(() => {
     if (!latestRoll?.id || latestRoll.type !== 'ROLL' || !latestRoll.rollData) return;
     if (playedIdsRef.current.has(latestRoll.id)) return;
@@ -201,6 +276,7 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
 
     const rollToShow = latestRoll;
     setActiveRoll(rollToShow);
+    setCaptionPos(null);
     setUiPhase('rolling');
 
     const tShow = setTimeout(() => {
@@ -209,16 +285,17 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
 
     const tLeave = setTimeout(() => {
       setUiPhase('leaving');
-    }, DURATION_MS * 2);
+    }, DURATION_MS + HOLD_MS);
 
     const tEnd = setTimeout(() => {
       setActiveRoll(null);
+      setCaptionPos(null);
       setUiPhase('idle');
       if (!finishedOnceRef.current) {
         finishedOnceRef.current = true;
         onCompleteRef.current?.(rollToShow);
       }
-    }, DURATION_MS * 2 + LEAVE_MS);
+    }, DURATION_MS + HOLD_MS + LEAVE_MS);
 
     return () => {
       clearTimeout(tShow);
@@ -227,7 +304,6 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
     };
   }, [latestRoll]);
 
-  // Loop de desenho roda uma única vez para o activeRoll atual
   useEffect(() => {
     if (!activeRoll) return;
     const canvas = canvasRef.current;
@@ -236,11 +312,23 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const width = 260;
-    const height = 210;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    function ajustarTamanhoCanvas() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w, h };
+    }
+
+    let { w: width, h: height } = ajustarTamanhoCanvas();
+    const onResize = () => {
+      const dims = ajustarTamanhoCanvas();
+      width = dims.w;
+      height = dims.h;
+    };
+    window.addEventListener('resize', onResize);
 
     const facesCount = Number(activeRoll.rollData.dice) || 20;
     const count = Math.max(1, Number(activeRoll.rollData.count) || 1);
@@ -256,30 +344,37 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
       activeRoll.rollData.rolls.includes(1);
 
     const geom = criarGeometriaDado(facesCount);
-    const radius = 38;
-    const floorY = 148;
-    const gravity = 1480;
-    const restitution = 0.45;
-    const frictionFloor = 0.86;
+    const baseRadius = 38;
+    const wallMargin = baseRadius + 14;
+
+    const gravityZ = 1850;
+    const bounceZRestitution = 0.56;
+    const wallRestitution = 0.78;
+    const tableDrag = 0.982;
 
     const seedA = hashSeed(activeRoll.id);
     const seedB = hashSeed(`${activeRoll.id}-b`);
-    const dirX = seedA > 0.5 ? 1 : -1;
+    const seedC = hashSeed(`${activeRoll.id}-c`);
+
+    const launch = gerarArremessoAleatorio(width, height, wallMargin, seedA, seedB, seedC);
 
     const state = {
-      x: dirX * 92,
-      y: 52,
-      vx: -dirX * (160 + seedA * 60),
-      vy: -95 - seedB * 50,
+      x: launch.x,
+      y: launch.y,
+      vx: launch.vx,
+      vy: launch.vy,
+      z: 65 + seedC * 55,
+      vz: 140 + seedA * 180,
       rx: seedA * Math.PI * 2,
       ry: seedB * Math.PI * 2,
-      rz: (seedA - 0.5) * 1.4,
-      vrx: (5.2 + seedA * 3.5) * dirX,
-      vry: (6.5 + seedB * 4.0) * (seedB > 0.5 ? 1 : -1),
-      vrz: (3.4 + seedA * 2.2) * dirX,
+      rz: seedC * Math.PI * 2,
+      vrx: (9 + seedA * 7) * (seedB > 0.5 ? 1 : -1),
+      vry: (10 + seedB * 7) * (seedC > 0.5 ? 1 : -1),
+      vrz: (7 + seedC * 6) * (seedA > 0.5 ? 1 : -1),
       displayNum: Math.floor(Math.random() * facesCount) + 1,
       lastScramble: 0,
-      settledPose: null,
+      stopped: false,
+      captionReported: false,
     };
 
     let rafId;
@@ -291,47 +386,73 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
       lastTime = now;
       const elapsed = now - startTime;
 
-      if (elapsed < DURATION_MS) {
-        // Fase 1: Física de arremesso e quique nas quinas
-        state.vy += gravity * dt;
+      const minX = wallMargin;
+      const maxX = Math.max(minX + 10, width - wallMargin);
+      const minY = wallMargin;
+      const maxY = Math.max(minY + 10, height - wallMargin);
+
+      if (elapsed < DURATION_MS && !state.stopped) {
+        const progress = elapsed / DURATION_MS;
+        const dampingFactor = progress > 0.72 ? Math.pow(0.89, dt * 60) : Math.pow(tableDrag, dt * 60);
+
         state.x += state.vx * dt;
         state.y += state.vy * dt;
-        state.vx *= Math.pow(0.96, dt * 60);
+        state.vx *= dampingFactor;
+        state.vy *= dampingFactor;
 
-        if (state.y + radius * 0.72 >= floorY) {
-          state.y = floorY - radius * 0.72;
+        let bateuBorda = false;
+        if (state.x <= minX) {
+          state.x = minX;
+          state.vx = Math.abs(state.vx) * wallRestitution;
+          bateuBorda = true;
+        } else if (state.x >= maxX) {
+          state.x = maxX;
+          state.vx = -Math.abs(state.vx) * wallRestitution;
+          bateuBorda = true;
+        }
 
-          if (Math.abs(state.vy) > 36) {
-            state.vy = -state.vy * restitution;
-            state.vx *= frictionFloor;
+        if (state.y <= minY) {
+          state.y = minY;
+          state.vy = Math.abs(state.vy) * wallRestitution;
+          bateuBorda = true;
+        } else if (state.y >= maxY) {
+          state.y = maxY;
+          state.vy = -Math.abs(state.vy) * wallRestitution;
+          bateuBorda = true;
+        }
 
-            const cornerKick = (Math.sin(state.rx * 2 + state.ry) * 0.5 + 0.5) * 2.4;
-            state.vrx = state.vrx * 0.7 + cornerKick * dirX;
-            state.vry *= 0.74;
-            state.vrz += Math.cos(state.rz) * 1.7 * dirX;
-          } else {
-            state.vy = 0;
-            state.vx *= 0.72;
-            state.vrx *= 0.7;
-            state.vry *= 0.7;
-            state.vrz *= 0.7;
+        if (bateuBorda) {
+          state.vrx = -state.vrx * 0.85 + Math.sin(state.ry) * 4.5;
+          state.vry = -state.vry * 0.85 + Math.cos(state.rx) * 4.5;
+          state.vrz += (state.vx > 0 ? 1 : -1) * 3.2;
+          if (state.z < 12) {
+            state.vz = Math.max(state.vz, 130);
           }
         }
 
-        const maxX = 48;
-        if (state.x > maxX) {
-          state.x = maxX;
-          state.vx = -Math.abs(state.vx) * 0.45;
-        } else if (state.x < -maxX) {
-          state.x = -maxX;
-          state.vx = Math.abs(state.vx) * 0.45;
+        state.vz -= gravityZ * dt;
+        state.z += state.vz * dt;
+
+        if (state.z <= 0) {
+          state.z = 0;
+          if (Math.abs(state.vz) > 45) {
+            state.vz = -state.vz * bounceZRestitution;
+            state.vx *= 0.91;
+            state.vy *= 0.91;
+            state.vrx = state.vrx * 0.82 + Math.sin(state.rx * 2) * 3.0;
+            state.vry = state.vry * 0.82 + Math.cos(state.ry * 2) * 3.0;
+          } else {
+            state.vz = 0;
+          }
         }
 
-        state.rx += state.vrx * dt;
-        state.ry += state.vry * dt;
-        state.rz += state.vrz * dt;
+        const speed2D = Math.hypot(state.vx, state.vy);
+        const spinScale = progress > 0.78 ? Math.max(0, 1 - (progress - 0.78) / 0.22) : 1;
+        state.rx += (state.vrx + state.vy * 0.008) * dt * spinScale;
+        state.ry += (state.vry - state.vx * 0.008) * dt * spinScale;
+        state.rz += state.vrz * dt * spinScale;
 
-        if (now - state.lastScramble > 65) {
+        if (now - state.lastScramble > 60) {
           state.lastScramble = now;
           let soma = 0;
           for (let i = 0; i < count; i += 1) {
@@ -339,43 +460,46 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
           }
           state.displayNum = soma + mod;
         }
-      } else {
-        // Fase 2: Parado na mesa exibindo o número final pelo mesmo tempo (DURATION_MS)
-        if (!state.settledPose) {
-          state.settledPose = {
-            x: 0,
-            y: floorY - radius * 0.72,
-            rx: 0.28,
-            ry: -0.34,
-            rz: 0,
-          };
+
+        if (speed2D < 18 && state.z === 0 && progress > 0.65) {
+          state.stopped = true;
         }
-        state.x = state.settledPose.x;
-        state.y = state.settledPose.y;
-        state.rx = state.settledPose.rx;
-        state.ry = state.settledPose.ry;
-        state.rz = state.settledPose.rz;
+      } else {
+        state.stopped = true;
+        state.z = 0;
+        state.vx = 0;
+        state.vy = 0;
         state.displayNum = finalTotal;
+
+        if (!state.captionReported) {
+          state.captionReported = true;
+          setCaptionPos({
+            x: Math.min(Math.max(state.x, 120), width - 120),
+            y: Math.min(state.y + baseRadius + 16, height - 74),
+          });
+        }
       }
 
       ctx.clearRect(0, 0, width, height);
 
-      const centerX = width / 2 + state.x;
-      const alturaAcimaMesa = Math.max(0, floorY - radius * 0.72 - state.y);
-      const escalaSombra = Math.max(0.35, 1 - alturaAcimaMesa / 140);
+      const alturaRatio = Math.min(1, state.z / 160);
+      const radius = baseRadius * (1 + alturaRatio * 0.34);
+      const renderX = state.x;
+      const renderY = state.y - state.z * 0.35;
 
+      const shadowScale = Math.max(0.45, 1 - alturaRatio * 0.42);
       ctx.save();
       ctx.beginPath();
       ctx.ellipse(
-        centerX,
-        floorY + 6,
-        radius * 0.92 * escalaSombra,
-        9 * escalaSombra,
+        state.x + alturaRatio * 14,
+        state.y + baseRadius * 0.78 + alturaRatio * 18,
+        baseRadius * 0.92 * shadowScale,
+        baseRadius * 0.48 * shadowScale,
         0,
         0,
         Math.PI * 2
       );
-      ctx.fillStyle = `rgba(5, 3, 12, ${0.62 * escalaSombra + 0.12})`;
+      ctx.fillStyle = `rgba(5, 3, 12, ${0.55 * shadowScale + 0.14})`;
       ctx.fill();
       ctx.restore();
 
@@ -385,8 +509,8 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
         const zScaled = vz * radius;
         const scale = fov / (fov - zScaled);
         return {
-          sx: centerX + vx * radius * scale,
-          sy: state.y + vy * radius * scale,
+          sx: renderX + vx * radius * scale,
+          sy: renderY + vy * radius * scale,
           z: zScaled,
           nx: vx,
           ny: vy,
@@ -411,10 +535,10 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
           : [201, 162, 75];
 
       const bordaCor = isNat20
-        ? 'rgba(187, 247, 208, 0.9)'
+        ? 'rgba(187, 247, 208, 0.92)'
         : isNat1
-          ? 'rgba(254, 202, 202, 0.85)'
-          : 'rgba(255, 226, 152, 0.85)';
+          ? 'rgba(254, 202, 202, 0.88)'
+          : 'rgba(255, 226, 152, 0.88)';
 
       for (const face of facesOrdenadas) {
         if (face.pts.length < 3) continue;
@@ -442,7 +566,7 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
       if (geom.isSphere) {
         ctx.save();
         ctx.beginPath();
-        ctx.arc(centerX, state.y, radius * 1.03, 0, Math.PI * 2);
+        ctx.arc(renderX, renderY, radius * 1.03, 0, Math.PI * 2);
         ctx.strokeStyle = bordaCor;
         ctx.lineWidth = 1.6;
         ctx.stroke();
@@ -450,21 +574,24 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
       }
 
       ctx.save();
-      ctx.font = 'bold 28px Georgia, serif';
+      ctx.font = `bold ${Math.round(26 * (1 + alturaRatio * 0.25))}px Georgia, serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(12, 9, 20, 0.92)';
-      ctx.strokeText(String(state.displayNum), centerX, state.y + 1);
+      ctx.strokeText(String(state.displayNum), renderX, renderY + 1);
       ctx.fillStyle = isNat20 ? '#4ade80' : isNat1 ? '#e5646b' : '#f5dfa0';
-      ctx.fillText(String(state.displayNum), centerX, state.y + 1);
+      ctx.fillText(String(state.displayNum), renderX, renderY + 1);
       ctx.restore();
 
       rafId = requestAnimationFrame(desenharCena);
     }
 
     rafId = requestAnimationFrame(desenharCena);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onResize);
+    };
   }, [activeRoll]);
 
   if (!activeRoll || uiPhase === 'idle') return null;
@@ -473,20 +600,26 @@ export default function DiceRollOverlay({ latestRoll, onRollComplete }) {
   const critClass = uiPhase !== 'rolling' ? obterDestaqueD20(rollData) : '';
 
   return (
-    <div className={`dice-overlay phase-${uiPhase}`} aria-hidden="true">
-      <div className={`dice-3d-wrap phase-${uiPhase} ${critClass}`}>
-        <canvas ref={canvasRef} className="dice-3d-canvas" width={260} height={210} />
+    <div className={`dice-overlay phase-${uiPhase} ${critClass}`} aria-hidden="true">
+      <canvas ref={canvasRef} className="dice-3d-canvas" />
 
-        <div className={`dice-throw-caption ${uiPhase !== 'rolling' ? 'is-visible' : 'is-rolling'}`}>
+      {captionPos && (
+        <div
+          className={`dice-throw-caption is-visible phase-${uiPhase}`}
+          style={{
+            left: `${captionPos.x}px`,
+            top: `${captionPos.y}px`,
+          }}
+        >
           <span className="dice-stage-user">{userName}</span>
           <span className="dice-stage-expr">
             {rollData.label ? `${rollData.label} · ${rollData.expression}` : rollData.expression}
           </span>
-          {uiPhase !== 'rolling' && Array.isArray(rollData.rolls) && (
+          {Array.isArray(rollData.rolls) && (
             <span className="dice-stage-rolls">[{rollData.rolls.join(', ')}]</span>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 }
