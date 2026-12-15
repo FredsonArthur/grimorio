@@ -7,7 +7,7 @@ const prisma = require('../prisma');
 const requireAuth = require('../middleware/auth');
 const validar = require('../utils/validar');
 const { canalUsuario } = require('../utils/canais');
-const { enviarEmail, emailConfirmacao } = require('../utils/mailer');
+const { enviarEmail, emailConfirmacao, emailRedefinicaoSenha } = require('../utils/mailer');
 
 const router = express.Router();
 
@@ -20,6 +20,7 @@ function resolverTtlHoras() {
 
 const TTL_HORAS = resolverTtlHoras();
 const REENVIO_INTERVALO_MS = 60 * 1000;
+const RESET_EXPIRACAO_MINUTOS = 60;
 
 const COOKIE_OPCOES = {
   httpOnly: true,
@@ -45,6 +46,17 @@ const emailSchema = z.object({
 const verifySchema = z.object({
   token: z.string().min(10, 'Link inválido').max(200, 'Link inválido'),
 });
+
+const resetPasswordSchema = z
+  .object({
+    token: z.string().min(10, 'Link inválido').max(200, 'Link inválido'),
+    password: z.string().min(8, 'A nova senha precisa de ao menos 8 caracteres').max(72, 'Senha muito longa'),
+    confirmPassword: z.string().min(1, 'Confirme a nova senha'),
+  })
+  .refine((val) => val.password === val.confirmPassword, {
+    message: 'As senhas digitadas não coincidem',
+    path: ['confirmPassword'],
+  });
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
@@ -179,6 +191,108 @@ router.post('/resend-verification', async (req, res) => {
   }
 
   res.json(resposta);
+});
+
+router.post('/forgot-password', async (req, res) => {
+  const data = validar(emailSchema, req.body, res);
+  if (!data) return;
+
+  const email = data.email.toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email } });
+
+  if (!user) {
+    return res.status(404).json({
+      error: 'Nenhuma conta cadastrada foi encontrada com este e-mail.',
+      code: 'EMAIL_NOT_FOUND',
+    });
+  }
+
+  const token = crypto.randomBytes(32).toString('base64url');
+  const tokenHash = hashToken(token);
+  const expiresAt = new Date(Date.now() + RESET_EXPIRACAO_MINUTOS * 60 * 1000);
+
+  await prisma.passwordResetToken.updateMany({
+    where: { userId: user.id, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+
+  const createdToken = await prisma.passwordResetToken.create({
+    data: {
+      userId: user.id,
+      tokenHash,
+      expiresAt,
+    },
+  });
+
+  const baseUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+  const link = `${baseUrl}/redefinir-senha?token=${token}`;
+
+  try {
+    await enviarEmail({
+      to: user.email,
+      ...emailRedefinicaoSenha({
+        name: user.name,
+        link,
+        minutos: RESET_EXPIRACAO_MINUTOS,
+      }),
+    });
+  } catch (err) {
+    console.error('Falha ao enviar o e-mail de redefinição de senha:', err);
+    await prisma.passwordResetToken
+      .delete({ where: { id: createdToken.id } })
+      .catch((e) => console.error('Falha ao remover token após erro de e-mail:', e));
+    return res.status(502).json({
+      error: 'Não foi possível enviar o e-mail de redefinição agora. Tente novamente em instantes.',
+    });
+  }
+
+  res.json({
+    message: 'Enviamos um link para redefinir a sua senha no e-mail informado.',
+    expiresInMinutes: RESET_EXPIRACAO_MINUTOS,
+  });
+});
+
+router.post('/reset-password', async (req, res) => {
+  const data = validar(resetPasswordSchema, req.body, res);
+  if (!data) return;
+
+  const tokenRecord = await prisma.passwordResetToken.findUnique({
+    where: { tokenHash: hashToken(data.token) },
+    include: { user: true },
+  });
+
+  if (!tokenRecord || !tokenRecord.user || tokenRecord.usedAt) {
+    return res.status(400).json({
+      error: 'Link inválido ou já utilizado.',
+      code: 'INVALID_TOKEN',
+    });
+  }
+
+  if (Date.now() > tokenRecord.expiresAt.getTime()) {
+    await prisma.passwordResetToken.update({
+      where: { id: tokenRecord.id },
+      data: { usedAt: new Date() },
+    });
+    return res.status(410).json({
+      error: 'O link de redefinição expirou. Solicite um novo e-mail de recuperação.',
+      code: 'EXPIRED',
+    });
+  }
+
+  const passwordHash = await bcrypt.hash(data.password, 12);
+
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: tokenRecord.userId },
+      data: { passwordHash },
+    }),
+    prisma.passwordResetToken.update({
+      where: { id: tokenRecord.id },
+      data: { usedAt: new Date() },
+    }),
+  ]);
+
+  res.json({ message: 'Senha redefinida com sucesso! Você já pode entrar com a nova senha.' });
 });
 
 router.post('/login', async (req, res) => {

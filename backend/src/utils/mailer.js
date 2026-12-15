@@ -156,4 +156,61 @@ function emailConfirmacao({ name, link, horas }) {
   return { subject, html, text };
 }
 
-module.exports = { enviarEmail, emailConfirmacao };
+function emailRedefinicaoSenha({ name, link, minutos }) {
+  const nome = escapeHtml(name);
+  const url = escapeHtml(link);
+
+  const subject = 'Redefinição de senha no Grimório';
+
+  const text = [
+    `Olá, ${name}!`,
+    '',
+    'Recebemos uma solicitação para redefinir a senha da sua conta no Grimório.',
+    'Abra o link abaixo para definir uma nova senha:',
+    link,
+    '',
+    `Este link é de uso único e vale por ${minutos} minutos.`,
+    '',
+    'Se você não solicitou a redefinição de senha, ignore este e-mail. Sua senha atual continuará a mesma.',
+  ].join('\n');
+
+  const html = `<!doctype html>
+<html lang="pt-BR">
+  <body style="margin:0;padding:0;background:#14101f;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#14101f;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#1f1830;border:1px solid #3a2f57;border-radius:12px;">
+            <tr>
+              <td style="padding:32px;font-family:Georgia,'Times New Roman',serif;color:#ece6f7;">
+                <div style="font-size:26px;color:#c9a24b;margin-bottom:24px;">Grimório</div>
+                <h1 style="font-size:20px;font-weight:normal;margin:0 0 16px;">Olá, ${nome}! Redefina sua senha</h1>
+                <p style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#cfc6e3;margin:0 0 24px;">
+                  Recebemos uma solicitação para redefinir a senha da sua conta no <strong>Grimório</strong>.
+                </p>
+                <a href="${url}" style="display:inline-block;background:#c9a24b;color:#1a1408;font-family:Arial,Helvetica,sans-serif;font-weight:bold;font-size:15px;text-decoration:none;padding:14px 28px;border-radius:8px;">
+                  Redefinir senha
+                </a>
+                <p style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#9a8fb5;margin:24px 0 0;">
+                  Se o botão não funcionar, copie e cole este endereço no navegador:<br>
+                  <a href="${url}" style="color:#c9a24b;word-break:break-all;">${url}</a>
+                </p>
+                <p style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#9a8fb5;margin:16px 0 0;">
+                  Este link é de uso único e vale por ${minutos} minutos.
+                </p>
+                <p style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#9a8fb5;margin:16px 0 0;">
+                  Se você não solicitou a redefinição de senha, ignore este e-mail. Sua senha atual continuará a mesma.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  return { subject, html, text };
+}
+
+module.exports = { enviarEmail, emailConfirmacao, emailRedefinicaoSenha };
