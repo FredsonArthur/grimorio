@@ -1,3 +1,5 @@
+import { canInteractWithCharacter } from './permissions';
+
 export function calcularModificadorAtributo(valor) {
   const num = Number(valor);
   if (Number.isNaN(num)) return 0;
@@ -28,7 +30,13 @@ export function obterModificadorIniciativa(character) {
   return calcularModificadorAtributo(dex);
 }
 
-export function rolarIniciativaFicha(character) {
+export function rolarIniciativaFicha(character, { room, currentUserId } = {}) {
+  if (!character) return null;
+
+  if (currentUserId && !canInteractWithCharacter({ character, room, currentUserId })) {
+    return null;
+  }
+
   const modifier = obterModificadorIniciativa(character);
   const d20 = Math.floor(Math.random() * 20) + 1;
   const total = d20 + modifier;
@@ -44,10 +52,6 @@ export function rolarIniciativaFicha(character) {
   };
 }
 
-/**
- * Insere ou atualiza o resultado de uma ficha e reordena imediatamente
- * do maior para o menor (desempatando pelo modificador e depois pelo d20).
- */
 export function inserirOrdenadoIniciativa(listaAtual, novaEntrada) {
   const filtrada = listaAtual.filter((item) => item.sheetId !== novaEntrada.sheetId);
   return [...filtrada, novaEntrada].sort((a, b) => {

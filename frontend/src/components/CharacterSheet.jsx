@@ -4,6 +4,12 @@ import { api } from '../api';
 import CharacterForm from './CharacterForm';
 import { ABILITIES, SKILLS, SIZES, modifier, proficiencyBonus, signed } from '../dnd';
 import { rolarIniciativaFicha } from '../utils/initiative';
+import {
+  ALL_PLAYERS_PERMISSION,
+  canInteractWithCharacter,
+  canManageCharacterPermissions,
+  getAllowedPlayerIds,
+} from '../utils/permissions';
 
 function Abilities({ abilities }) {
   return (
@@ -29,7 +35,7 @@ function TextBlock({ title, text }) {
   );
 }
 
-function Stat({ label, children, note, onLabelClick, labelTitle }) {
+function Stat({ label, children, note, onLabelClick, labelTitle, disabled = false }) {
   return (
     <div className="stat">
       {onLabelClick ? (
@@ -38,6 +44,7 @@ function Stat({ label, children, note, onLabelClick, labelTitle }) {
           className="link initiative-trigger"
           onClick={onLabelClick}
           title={labelTitle}
+          disabled={disabled}
         >
           {label}
         </button>
@@ -50,7 +57,7 @@ function Stat({ label, children, note, onLabelClick, labelTitle }) {
   );
 }
 
-function PlayerView({ data, onRollInitiative }) {
+function PlayerView({ data, onRollInitiative, canRollInitiative }) {
   const prof = proficiencyBonus(data.level);
   const mod = (key) => modifier(data.abilities[key]);
   const saveBonus = (key) => mod(key) + (data.savingThrows.includes(key) ? prof : 0);
@@ -75,8 +82,13 @@ function PlayerView({ data, onRollInitiative }) {
         <Stat label="CA">{data.ac}</Stat>
         <Stat
           label="Iniciativa"
-          onLabelClick={onRollInitiative}
-          labelTitle="Rolar iniciativa e enviar para a grade de turnos"
+          onLabelClick={canRollInitiative ? onRollInitiative : undefined}
+          disabled={!canRollInitiative}
+          labelTitle={
+            canRollInitiative
+              ? 'Rolar iniciativa e enviar para a grade de turnos'
+              : 'Sem permissão para mexer nesta ficha'
+          }
         >
           {signed(mod('dex'))}
         </Stat>
@@ -140,7 +152,7 @@ function PlayerView({ data, onRollInitiative }) {
   );
 }
 
-function NpcView({ data, onRollInitiative }) {
+function NpcView({ data, onRollInitiative, canRollInitiative }) {
   const subtitle = [SIZES[data.size], data.creatureType].filter(Boolean).join(' ') || 'Criatura';
 
   return (
@@ -153,8 +165,13 @@ function NpcView({ data, onRollInitiative }) {
         <Stat label="Deslocamento">{data.speed || '-'}</Stat>
         <Stat
           label="Iniciativa"
-          onLabelClick={onRollInitiative}
-          labelTitle="Rolar iniciativa e enviar para a grade de turnos"
+          onLabelClick={canRollInitiative ? onRollInitiative : undefined}
+          disabled={!canRollInitiative}
+          labelTitle={
+            canRollInitiative
+              ? 'Rolar iniciativa e enviar para a grade de turnos'
+              : 'Sem permissão para mexer nesta ficha'
+          }
         >
           {signed(modifier(data.abilities.dex))}
         </Stat>
@@ -174,6 +191,81 @@ function NpcView({ data, onRollInitiative }) {
       {/* Só o mestre recebe este campo do servidor */}
       <TextBlock title="Anotações secretas do mestre" text={data.notes} />
     </>
+  );
+}
+
+function AccessControlCard({ character, room, currentUserId, onSaveAllowed }) {
+  const players = (room?.members ?? []).filter(
+    (m) => m.role === 'PLAYER' && String(m.userId) !== String(character.playerId ?? '')
+  );
+
+  const allowedIds = getAllowedPlayerIds(character);
+  const allAllowed = allowedIds.includes(ALL_PLAYERS_PERMISSION);
+
+  const targetLabel =
+    character.type === 'NPC'
+      ? 'este NPC'
+      : String(character.playerId) === String(currentUserId)
+        ? 'a sua ficha'
+        : `a ficha de ${character.name}`;
+
+  async function setAllPlayers(checked) {
+    if (checked) {
+      await onSaveAllowed([ALL_PLAYERS_PERMISSION]);
+    } else {
+      await onSaveAllowed([]);
+    }
+  }
+
+  async function toggleSpecificPlayer(playerId) {
+    const idStr = String(playerId);
+    const currentSpecific = allowedIds.filter((id) => id !== ALL_PLAYERS_PERMISSION);
+    const exists = currentSpecific.includes(idStr);
+    const next = exists
+      ? currentSpecific.filter((id) => id !== idStr)
+      : [...currentSpecific, idStr];
+    await onSaveAllowed(next);
+  }
+
+  return (
+    <section className="card">
+      <h3>Permissões para mexer na ficha</h3>
+      <p className="muted">
+        Escolha quem pode editar e rolar iniciativa n{targetLabel}.
+      </p>
+
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={allAllowed}
+          onChange={(e) => setAllPlayers(e.target.checked)}
+        />
+        <span>Todos os jogadores da mesa</span>
+      </label>
+
+      {!allAllowed && (
+        <div className="check-grid">
+          {players.length === 0 ? (
+            <span className="hint">Nenhum outro jogador disponível na sala.</span>
+          ) : (
+            players.map((m) => {
+              const idStr = String(m.userId);
+              const checked = allowedIds.includes(idStr);
+              return (
+                <label key={idStr} className="check">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleSpecificPlayer(idStr)}
+                  />
+                  <span>{m.name}</span>
+                </label>
+              );
+            })
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -234,15 +326,25 @@ export default function CharacterSheet({
   if (!character) return <p className="muted">Carregando...</p>;
 
   const isMaster = room.role === 'MASTER';
-  const isOwner = character.type === 'PLAYER' && character.playerId === user.id;
-  const canEdit = isMaster || isOwner;
+  const canEdit = canInteractWithCharacter({ character, room, currentUserId: user.id });
+  const canManageAccess = canManageCharacterPermissions({
+    character,
+    room,
+    currentUserId: user.id,
+  });
   const players = room.members.filter((m) => m.role === 'PLAYER');
   const url = `/rooms/${roomId}/characters/${characterId}`;
 
   function handleInitiativeClick() {
-    if (!character) return;
-    const resultado = rolarIniciativaFicha(character);
-    onRollInitiative?.(resultado);
+    if (!character || !canEdit) {
+      setActionError('Você não tem permissão para mexer nesta ficha.');
+      return;
+    }
+    setActionError('');
+    const resultado = rolarIniciativaFicha(character, { room, currentUserId: user.id });
+    if (resultado) {
+      onRollInitiative?.(resultado);
+    }
   }
 
   async function run(action) {
@@ -262,8 +364,20 @@ export default function CharacterSheet({
   }
 
   async function save({ name, imageUrl, data }) {
-    await update({ name, imageUrl, data });
+    const currentAllowed = getAllowedPlayerIds(character);
+    const mergedData =
+      currentAllowed.length > 0 ? { ...data, allowedPlayerIds: currentAllowed } : data;
+    await update({ name, imageUrl, data: mergedData });
     setEditing(false);
+  }
+
+  async function saveAllowedPlayers(allowedPlayerIds) {
+    await update({
+      data: {
+        ...(character.data || {}),
+        allowedPlayerIds,
+      },
+    });
   }
 
   const changeOwner = (e) => update({ playerId: e.target.value || null });
@@ -334,6 +448,15 @@ export default function CharacterSheet({
         )}
       </section>
 
+      {!editing && canManageAccess && (
+        <AccessControlCard
+          character={character}
+          room={room}
+          currentUserId={user.id}
+          onSaveAllowed={(ids) => run(() => saveAllowedPlayers(ids))}
+        />
+      )}
+
       {!editing && isMaster && character.type === 'PLAYER' && (
         <section className="card">
           <label>
@@ -366,9 +489,17 @@ export default function CharacterSheet({
 
       {!editing &&
         (character.type === 'PLAYER' ? (
-          <PlayerView data={character.data} onRollInitiative={handleInitiativeClick} />
+          <PlayerView
+            data={character.data}
+            onRollInitiative={handleInitiativeClick}
+            canRollInitiative={canEdit}
+          />
         ) : (
-          <NpcView data={character.data} onRollInitiative={handleInitiativeClick} />
+          <NpcView
+            data={character.data}
+            onRollInitiative={handleInitiativeClick}
+            canRollInitiative={canEdit}
+          />
         ))}
     </>
   );
