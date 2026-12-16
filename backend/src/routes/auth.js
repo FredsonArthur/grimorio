@@ -58,6 +58,10 @@ const resetPasswordSchema = z
     path: ['confirmPassword'],
   });
 
+const deleteAccountSchema = z.object({
+  password: z.string().min(1, 'Informe sua senha atual para confirmar a exclusão'),
+});
+
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
 // A conta não confirmada vive TTL_HORAS desde o cadastro; o reenvio não estende o prazo
@@ -337,6 +341,38 @@ router.get('/me', requireAuth, async (req, res) => {
   });
   if (!user) return res.status(401).json({ error: 'Usuário não encontrado' });
   res.json({ user });
+});
+
+router.delete('/me', requireAuth, async (req, res) => {
+  const data = validar(deleteAccountSchema, req.body, res);
+  if (!data) return;
+
+  const user = await prisma.user.findUnique({
+    where: { id: req.userId },
+    select: { id: true, passwordHash: true },
+  });
+
+  if (!user) {
+    res.clearCookie('token', COOKIE_OPCOES);
+    return res.status(404).json({ error: 'Usuário não encontrado' });
+  }
+
+  const senhaValida = await bcrypt.compare(data.password, user.passwordHash);
+  if (!senhaValida) {
+    return res.status(401).json({ error: 'Senha incorreta' });
+  }
+
+  // Exclusão definitiva (hard delete), sem soft delete nem período de retenção
+  await prisma.user.delete({ where: { id: user.id } });
+
+  try {
+    req.app.get('io')?.in(canalUsuario(user.id)).disconnectSockets(true);
+  } catch {
+    // sem conexões ativas para desconectar
+  }
+
+  res.clearCookie('token', COOKIE_OPCOES);
+  res.status(204).end();
 });
 
 module.exports = router;

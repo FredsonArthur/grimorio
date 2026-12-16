@@ -30,7 +30,8 @@ export function AuthProvider({ children }) {
     const onUnauthorized = () => {
       setUser(null);
       setLoading(false);
-      if (!['/login', '/cadastro', '/verificar-email'].includes(window.location.pathname)) {
+      const publicPaths = ['/login', '/cadastro', '/verificar-email', '/esqueci-senha', '/redefinir-senha'];
+      if (!publicPaths.includes(window.location.pathname)) {
         window.location.replace('/login');
       }
     };
@@ -57,8 +58,13 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const deleteAccount = useCallback(async (password) => {
+    await api('/auth/me', { method: 'DELETE', body: { password } });
+    setUser(null);
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, logout, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );
