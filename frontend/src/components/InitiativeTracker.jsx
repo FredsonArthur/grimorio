@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 function formatarModificador(mod) {
   if (!mod) return '';
@@ -12,14 +12,38 @@ export default function InitiativeTracker({
   onRemoveEntry,
   onClearAll,
 }) {
-  const [isOpen, setIsOpen] = useState(true);
+  const [isOpen, setIsOpen] = useState(false);
+  const panelRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handleClickOutside(e) {
+      if (panelRef.current && !panelRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    }
+
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
 
   return (
-    <div className="initiative-panel">
+    <div className="initiative-panel" ref={panelRef}>
       <div className="initiative-header">
         <button
           type="button"
-          className="tool active initiative-toggle"
+          className={`tool initiative-toggle ${isOpen ? 'active' : ''}`}
           onClick={() => setIsOpen((prev) => !prev)}
           aria-expanded={isOpen}
         >
@@ -29,7 +53,19 @@ export default function InitiativeTracker({
       </div>
 
       {isOpen && (
-        <div className="initiative-body">
+        <div className="initiative-body" role="dialog" aria-label="Turnos de Iniciativa">
+          <div className="initiative-popover-header">
+            <strong>Turnos de Iniciativa</strong>
+            <button
+              type="button"
+              className="dice-popover-close"
+              onClick={() => setIsOpen(false)}
+              aria-label="Fechar menu de turnos de iniciativa"
+            >
+              ×
+            </button>
+          </div>
+
           {entries.length === 0 ? (
             <p className="hint initiative-empty">
               Abra uma ficha de jogador ou NPC e clique em <strong>Iniciativa</strong> para enviar o cálculo à grade.

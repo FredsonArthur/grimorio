@@ -5,7 +5,6 @@ const DADOS = [4, 6, 8, 10, 12, 20, 100];
 
 const TOOLS = [
   { key: 'dice', name: 'Rolagem de dados', hint: 'Role dados e mostre o resultado para todos', ready: true },
-  { key: 'initiative', name: 'Iniciativa', hint: 'Ordem dos turnos do combate', ready: false },
   { key: 'tokens', name: 'Tokens', hint: 'Personagens e criaturas no mapa', ready: false },
   { key: 'maps', name: 'Mapas', hint: 'Enviar e trocar a imagem do mapa', ready: false },
   { key: 'fog', name: 'Névoa de guerra', hint: 'Esconder áreas do mapa dos jogadores', ready: false },
